@@ -69,7 +69,7 @@ Requests: Django `MIDDLEWARE += ["linearjeph.prophecy.django.ProphecyMiddleware"
 
 ## Product SDKs and the lj command
 
-Free with the Fix, Shield, Ops, Models, Agents and Comply products. Create an API key (`ljk_...`) in the dashboard under API keys, with the scopes you need.
+Free with the Fix, Shield, Ops, Models, Agents and Comply products (the Email Service is a paid product, see below). Create an API key (`ljk_...`) in the dashboard under API keys, with the scopes you need.
 
 ```python
 from linearjeph import Client
@@ -107,3 +107,24 @@ CI example (GitHub Actions):
 ```
 
 GitLab CI: `script: [pip install linearjeph, "lj fix run --project $LJ_PROJECT --issue \"$CI_COMMIT_TITLE\" --wait"]` with `LJ_API_KEY` as a masked variable.
+
+## Email Service
+
+Send transactional email from your own verified domains (paid product, API key scope `email`).
+
+```python
+from linearjeph import Client
+lj = Client()
+dom = lj.email.domains.create("acme.com")        # publish dom["records"] in DNS, or lj.email.domains.auto_dns(dom["id"])
+lj.email.domains.verify(dom["id"])
+lj.email.send("Acme <hello@acme.com>", "you@example.com", "Welcome", html="<p>Hi</p>",
+              attachments=["invoice.pdf"], idempotency_key="order-42")
+print(lj.email.usage()["emails"])
+```
+
+```
+lj email send --from "Acme <hello@acme.com>" --to you@example.com --subject Welcome --text "Hi" --attach invoice.pdf
+lj email domains add acme.com | lj email domains verify 3 | lj email messages | lj email usage
+```
+
+`lj email send` exits 1 when the message is rejected, 2 on usage, auth or API errors.

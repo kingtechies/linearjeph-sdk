@@ -33,7 +33,7 @@ class Fake(object):
                 body = json.loads(self.rfile.read(n)) if n else None
                 path = self.path
                 fake.calls.append({"method": self.command, "path": path, "body": body, "auth": self.headers.get("Authorization"),
-                                   "ua": self.headers.get("User-Agent")})
+                                   "ua": self.headers.get("User-Agent"), "headers": dict(self.headers)})
                 seq = fake.routes.get((self.command, path.split("?")[0]))
                 if not seq:
                     status, payload, headers = 404, {"error": {"code": "not_found", "message": "Not found."}}, {}

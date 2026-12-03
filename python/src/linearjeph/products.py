@@ -1,4 +1,4 @@
-"""LINEARJEPH product SDK client: Fix, Shield, Ops, Models, Agents and Comply. Standard library only.
+"""LINEARJEPH product SDK client: Fix, Shield, Ops, Models, Agents, Comply and Email. Standard library only.
 
     from linearjeph import Client
     lj = Client()                                  # LJ_API_KEY and LJ_BASE_URL from the environment
@@ -10,7 +10,9 @@
 Every method returns the decoded JSON of the API response (a dict, usually with a "results" list). Errors raise
 ``ApiError(status, code, message)``. Anything not wrapped is reachable through ``client.request(method, path, ...)``.
 """
+import base64
 import json
+import mimetypes
 import os
 import re
 import time
@@ -83,6 +85,7 @@ class Client(object):
         self.models = _Models(self)
         self.agents = _Agents(self)
         self.comply = _Comply(self)
+        self.email = _Email(self)
 
     def __repr__(self):
         return "Client(base_url=%r, org=%r)" % (self.base_url, self.org)
@@ -104,10 +107,11 @@ class Client(object):
             path += ("&" if "?" in path else "?") + urllib.parse.urlencode(q)
         return self.base_url + path
 
-    def _send(self, method, path, body=None, query=None):
+    def _send(self, method, path, body=None, query=None, headers=None):
         """Return (status, headers, raw bytes). Raises ApiError for non-2xx responses."""
         method = method.upper()
         url = self._url(path, query)
+        extra = headers or {}
         headers = {"Accept": "application/json", "User-Agent": self.user_agent}
         if self.api_key:
             headers["Authorization"] = "Bearer " + self.api_key
@@ -115,6 +119,7 @@ class Client(object):
         if body is not None:
             data = json.dumps(body).encode("utf-8")
             headers["Content-Type"] = "application/json"
+        headers.update({k: str(v) for k, v in extra.items() if v})
         tries = self.retries if method == "GET" else 1
         attempt = 0
         while True:
@@ -141,14 +146,14 @@ class Client(object):
         except (TypeError, ValueError):
             return self.backoff * (2 ** (attempt - 1))
 
-    def request(self, method, path, body=None, query=None):
+    def request(self, method, path, body=None, query=None, headers=None):
         """Call any endpoint. ``path`` is relative to /api/v1/ ("fixops/jobs") or absolute ("/api/v1/fixops/jobs").
         Returns decoded JSON, None for an empty body, or the text for a non-JSON body."""
-        status, headers, raw = self._send(method, path, body, query)
+        status, rheaders, raw = self._send(method, path, body, query, headers)
         if not raw:
             return None
         text = raw.decode("utf-8", "replace")
-        ctype = (headers.get("Content-Type") or "").lower()
+        ctype = (rheaders.get("Content-Type") or "").lower()
         if "json" in ctype or text[:1] in ("{", "["):
             try:
                 return json.loads(text)
@@ -544,3 +549,99 @@ def _slug(value):
     if not _SLUG.match(value):
         raise ValueError("invalid path segment: %r" % value)
     return value
+
+
+# -------------------------------------------------------------------------------------------------------- email
+def attachment(source, filename=None, content_type=None):
+    """Build an attachment dict ``{"filename", "content" (base64), "content_type"?}`` from a file path or raw bytes.
+    ``filename`` is required for bytes."""
+    if isinstance(source, (bytes, bytearray)):
+        data = bytes(source)
+        if not filename:
+            raise ValueError("filename is required for raw bytes")
+    else:
+        path = os.fspath(source)
+        with open(path, "rb") as fh:
+            data = fh.read()
+        filename = filename or os.path.basename(path)
+    out = {"filename": filename, "content": base64.b64encode(data).decode("ascii")}
+    ctype = content_type or mimetypes.guess_type(filename)[0]
+    if ctype:
+        out["content_type"] = ctype
+    return out
+
+
+def _attachments(items):
+    """Accepts file paths, ``attachment()`` dicts, or dicts whose ``content`` is bytes (encoded here) or already base64 text."""
+    out = []
+    for item in items or []:
+        if isinstance(item, dict):
+            if item.get("path") and "content" not in item:
+                out.append(attachment(item["path"], item.get("filename"), item.get("content_type")))
+            elif isinstance(item.get("content"), (bytes, bytearray)):
+                out.append(attachment(item["content"], item.get("filename"), item.get("content_type")))
+            else:
+                out.append(dict(item))
+        else:
+            out.append(attachment(item))
+    return out
+
+
+class _Email(_NS):
+    """Email Service: send from your verified domains (apps/api-core/mailsvc). Needs an API key with scope ``email``.
+
+        lj.email.send("Acme <hello@acme.com>", "you@example.com", "Welcome", html="<p>Hi</p>", idempotency_key="order-42")
+    """
+
+    def __init__(self, client):
+        _NS.__init__(self, client)
+        self.domains = _EmailDomains(client)
+        self.messages = _EmailMessages(client)
+
+    def send(self, from_, to, subject, html=None, text=None, cc=None, bcc=None, reply_to=None, headers=None, tags=None,
+             attachments=None, idempotency_key=None):
+        """Send one message. ``to``/``cc``/``bcc`` are an address or a list. ``tags`` is [{"name", "value"}]. ``attachments``
+        are file paths or ``attachment()`` dicts (bytes are base64 encoded). Returns ``{"id", "status"}``. Passing the same
+        ``idempotency_key`` again does not send twice."""
+        body = {"from": from_, "to": to, "subject": subject}
+        for key, value in (("cc", cc), ("bcc", bcc), ("reply_to", reply_to), ("html", html), ("text", text),
+                           ("headers", headers), ("tags", tags)):
+            if value:
+                body[key] = value
+        if attachments:
+            body["attachments"] = _attachments(attachments)
+        return self._c.request("POST", "email/send", body, headers={"Idempotency-Key": idempotency_key})
+
+    def usage(self):
+        """``{"plan", "emails": {"used", "limit", "period_end"}, "domains": {"used", "limit"}, "suspended", "reason"}``"""
+        return self._get("email/usage")
+
+
+class _EmailDomains(_NS):
+    def list(self):
+        return self._get("email/domains")
+
+    def create(self, name):
+        """Add a sending domain. The response lists the DNS ``records`` to publish."""
+        return self._post("email/domains", {"name": name})
+
+    def get(self, domain_id):
+        return self._get("email/domains/%s" % _slug(domain_id))
+
+    def verify(self, domain_id):
+        return self._post("email/domains/%s/verify" % _slug(domain_id))
+
+    def auto_dns(self, domain_id):
+        """Publish the records for you when the domain is in one of your LINEARJEPH DNS zones."""
+        return self._post("email/domains/%s/auto-dns" % _slug(domain_id))
+
+    def delete(self, domain_id):
+        return self._c.request("DELETE", "email/domains/%s" % _slug(domain_id))
+
+
+class _EmailMessages(_NS):
+    def list(self, status=None, limit=None, offset=None):
+        return self._get("email/messages", status=status, limit=limit, offset=offset)
+
+    def get(self, message_id):
+        return self._get("email/messages/%s" % _slug(message_id))

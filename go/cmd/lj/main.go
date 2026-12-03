@@ -4,9 +4,11 @@
 //	lj whoami [--json]
 //	lj shield gate --project <id> [--fail-on high] [--timeout 20m] [--json]
 //	lj fix run --project <id> --issue "<text>" [--wait] [--timeout 30m] [--json]
+//	lj email send --from <addr> --to <addr>... --subject <s> (--text <t> | --html <h> | --html-file <f>) [--cc ..] [--bcc ..]
+//	              [--reply-to <addr>] [--attach <file>]... [--idempotency-key <k>] [--json]
 //
 // The key comes from --key, then LJ_API_KEY, then ~/.config/linearjeph/credentials. LJ_BASE_URL overrides the
-// server. Exit codes: 0 ok, 1 gate failed or job failed, 2 usage or auth error.
+// server. Exit codes: 0 ok, 1 gate failed, job failed or email send rejected, 2 usage or auth error.
 package main
 
 import (
@@ -33,10 +35,12 @@ usage:
   lj whoami [--json]
   lj shield gate --project <id> [--fail-on low|medium|high|critical] [--timeout 20m] [--json]
   lj fix run --project <id> --issue "<text>" [--wait] [--timeout 30m] [--json]
+  lj email send --from <addr> --to <addr> [--to ...] --subject <s> (--text <t> | --html <h> | --html-file <f>)
+                [--cc <addr>] [--bcc <addr>] [--reply-to <addr>] [--attach <file>] [--idempotency-key <k>] [--json]
 
 global flags (before the command or after it): --key <api key>, --base-url <url>
 key lookup: --key, then LJ_API_KEY, then ~/.config/linearjeph/credentials
-exit codes: 0 ok, 1 gate failed or job failed, 2 usage or auth error
+exit codes: 0 ok, 1 gate failed, job failed or email send rejected, 2 usage or auth error
 `
 
 type env struct {
@@ -61,12 +65,16 @@ func run(args []string, out, errw io.Writer) int {
 		if len(args) > 1 && args[1] == "gate" {
 			return e.shieldGate(ctx, args[2:])
 		}
+	case "email":
+		if len(args) > 1 && args[1] == "send" {
+			return e.emailSend(ctx, args[2:])
+		}
 	case "fix":
 		if len(args) > 1 && args[1] == "run" {
 			return e.fixRun(ctx, args[2:])
 		}
 	}
-	fmt.Fprintf(errw, "lj: unknown command %q (this build has whoami, shield gate, fix run)\n", strings.Join(args, " "))
+	fmt.Fprintf(errw, "lj: unknown command %q (this build has whoami, shield gate, fix run, email send)\n", strings.Join(args, " "))
 	return 2
 }
 
@@ -299,6 +307,93 @@ func (e env) fixRun(ctx context.Context, args []string) int {
 		}
 	}
 	if products.FailedJobStatuses[products.Str(job, "status")] {
+		return 1
+	}
+	return 0
+}
+
+// listFlag is a repeatable string flag; values may also be comma separated.
+type listFlag []string
+
+func (l *listFlag) String() string { return strings.Join(*l, ",") }
+func (l *listFlag) Set(v string) error {
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			*l = append(*l, p)
+		}
+	}
+	return nil
+}
+
+func (e env) emailSend(ctx context.Context, args []string) int {
+	var c common
+	var from, subject, text, html, htmlFile, replyTo, idem string
+	var to, cc, bcc, attach listFlag
+	fs := flag.NewFlagSet("email send", flag.ContinueOnError)
+	c.bind(fs)
+	fs.StringVar(&from, "from", "", "sender, e.g. 'Acme <hello@acme.com>'")
+	fs.Var(&to, "to", "recipient (repeatable)")
+	fs.Var(&cc, "cc", "cc recipient (repeatable)")
+	fs.Var(&bcc, "bcc", "bcc recipient (repeatable)")
+	fs.StringVar(&subject, "subject", "", "subject")
+	fs.StringVar(&text, "text", "", "plain text body")
+	fs.StringVar(&html, "html", "", "HTML body")
+	fs.StringVar(&htmlFile, "html-file", "", "read the HTML body from a file")
+	fs.StringVar(&replyTo, "reply-to", "", "reply-to address")
+	fs.Var(&attach, "attach", "file to attach (repeatable)")
+	fs.StringVar(&idem, "idempotency-key", "", "a retry with the same key never sends twice")
+	if !parse(fs, args, e.err) {
+		return 2
+	}
+	if from == "" || len(to) == 0 || subject == "" {
+		fmt.Fprintln(e.err, "lj email send: --from, --to and --subject are required")
+		return 2
+	}
+	if htmlFile != "" {
+		b, err := os.ReadFile(htmlFile)
+		if err != nil {
+			fmt.Fprintf(e.err, "lj email send: cannot read %s: %v\n", htmlFile, err)
+			return 2
+		}
+		html = string(b)
+	}
+	if text == "" && html == "" {
+		fmt.Fprintln(e.err, "lj email send: give --text, --html or --html-file")
+		return 2
+	}
+	var atts []products.Attachment
+	for _, f := range attach {
+		a, err := products.AttachmentFromFile(f)
+		if err != nil {
+			fmt.Fprintf(e.err, "lj email send: cannot read attachment %s: %v\n", f, err)
+			return 2
+		}
+		atts = append(atts, a)
+	}
+	cl, code := e.client(c)
+	if cl == nil {
+		return code
+	}
+	res, err := cl.Email.Send(ctx, products.Message{From: from, To: to, Cc: cc, Bcc: bcc, ReplyTo: replyTo, Subject: subject,
+		HTML: html, Text: text, Attachments: atts, IdempotencyKey: idem})
+	if err != nil {
+		var ae *products.ApiError
+		if errors.As(err, &ae) {
+			fmt.Fprintf(e.err, "lj: send failed: %s (%d %s)\n", ae.Message, ae.Status, ae.Code)
+			if products.SendRejectedCodes[ae.Code] {
+				return 1
+			}
+			return 2
+		}
+		fmt.Fprintln(e.err, "lj:", err)
+		return 2
+	}
+	if c.asJSON {
+		e.printJSON(res)
+	} else {
+		fmt.Fprintf(e.out, "message %s: %s\n", products.Str(res, "id"), products.Str(res, "status"))
+	}
+	if st := products.Str(res, "status"); st == "failed" || st == "rejected" {
 		return 1
 	}
 	return 0

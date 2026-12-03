@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace LinearJeph\Products;
 
 /**
- * LINEARJEPH product API client: fix, shield, ops, models, agents, comply.
+ * LINEARJEPH product API client: fix, shield, ops, models, agents, comply, email.
  *
  *   $lj = new Client();                       // LJ_API_KEY and LJ_BASE_URL from the environment
  *   $job = $lj->fix->wait($lj->fix->createJob(['source_id' => 'gh:acme/app', 'issue' => 'bug'])['id']);
@@ -13,7 +13,7 @@ namespace LinearJeph\Products;
  */
 final class Client
 {
-    public const VERSION = '1.3.0';
+    public const VERSION = '1.4.0';
     public const DEFAULT_BASE_URL = 'https://linearjeph.cc';
 
     public readonly Fix $fix;
@@ -22,6 +22,7 @@ final class Client
     public readonly Models $models;
     public readonly Agents $agents;
     public readonly Comply $comply;
+    public readonly Email $email;
 
     private string $apiKey;
     private string $baseUrl;
@@ -56,6 +57,7 @@ final class Client
         $this->models = new Models($this);
         $this->agents = new Agents($this);
         $this->comply = new Comply($this);
+        $this->email = new Email($this);
     }
 
     /**
@@ -64,12 +66,13 @@ final class Client
      *
      * @param array<string,mixed>|null $body
      * @param array<string,scalar|null>|null $query
+     * @param array<string,string>|null $headers extra request headers, such as Idempotency-Key (empty values are skipped)
      * @return array<string,mixed>
      * @throws ApiError
      */
-    public function request(string $method, string $path, ?array $body = null, ?array $query = null): array
+    public function request(string $method, string $path, ?array $body = null, ?array $query = null, ?array $headers = null): array
     {
-        $resp = $this->send(strtoupper($method), $path, $body, $query);
+        $resp = $this->send(strtoupper($method), $path, $body, $query, $headers);
         if (trim($resp) === '') {
             return [];
         }
@@ -121,7 +124,7 @@ final class Client
     }
 
     /** @throws ApiError */
-    private function send(string $method, string $path, ?array $body, ?array $query): string
+    private function send(string $method, string $path, ?array $body, ?array $query, ?array $extra = null): string
     {
         $query = $query ?? [];
         if ($this->org !== null && $this->org !== '' && !isset($query['org'])) {
@@ -143,6 +146,11 @@ final class Client
         ];
         if ($json !== null) {
             $headers['Content-Type'] = 'application/json';
+        }
+        foreach ($extra ?? [] as $name => $value) {
+            if ((string) $value !== '') {
+                $headers[$name] = (string) $value;
+            }
         }
         $tries = $method === 'GET' ? 1 + max(0, $this->retries) : 1;
         $last = null;

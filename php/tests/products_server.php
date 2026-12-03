@@ -10,6 +10,7 @@ file_put_contents($dir . '/requests.jsonl', json_encode([
     'path' => $path,
     'authorization' => $_SERVER['HTTP_AUTHORIZATION'] ?? null,
     'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? null,
+    'idempotency_key' => $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null,
     'content_type' => $_SERVER['CONTENT_TYPE'] ?? null,
     'body' => json_decode(file_get_contents('php://input'), true),
 ]) . "\n", FILE_APPEND | LOCK_EX);

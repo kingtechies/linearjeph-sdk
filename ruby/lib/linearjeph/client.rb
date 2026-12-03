@@ -10,7 +10,7 @@ module Linearjeph
   # SDK version (same as Prophecy::VERSION).
   VERSION = Prophecy::VERSION
 
-  # Product API client: fix, shield, ops, models, agents, comply.
+  # Product API client: fix, shield, ops, models, agents, comply, email.
   #
   #   lj = Linearjeph::Client.new                # LJ_API_KEY and LJ_BASE_URL from the environment
   #   job = lj.fix.wait(lj.fix.create_job(source_id: "gh:acme/app", issue: "bug")["id"])
@@ -20,7 +20,7 @@ module Linearjeph
   class Client
     DEFAULT_BASE_URL = "https://linearjeph.cc"
 
-    attr_reader :fix, :shield, :ops, :models, :agents, :comply, :poll_interval
+    attr_reader :fix, :shield, :ops, :models, :agents, :comply, :email, :poll_interval
 
     # transport: optional callable (method, url, headers, body, timeout) -> [status, body, headers], replacing Net::HTTP.
     def initialize(api_key: nil, base_url: nil, org: nil, timeout: 30, retries: 2, backoff: 0.5, poll_interval: 3, transport: nil)
@@ -42,12 +42,13 @@ module Linearjeph
       @models = ModelsApi.new(self)
       @agents = AgentsApi.new(self)
       @comply = ComplyApi.new(self)
+      @email = EmailApi.new(self)
     end
 
     # Calls any route. Returns {} for an empty body, {"data" => ...} for a JSON list or scalar and {"raw" => "..."} for
-    # non-JSON text. Raises ApiError.
-    def request(method, path, body = nil, query = nil)
-      resp = send_request(method.to_s.upcase, path, body, query)
+    # non-JSON text. Raises ApiError. headers: extra request headers such as Idempotency-Key (empty values are skipped).
+    def request(method, path, body = nil, query = nil, headers = nil)
+      resp = send_request(method.to_s.upcase, path, body, query, headers)
       return {} if resp.strip.empty?
 
       data = begin
@@ -82,7 +83,7 @@ module Linearjeph
 
     private
 
-    def send_request(method, path, body, query)
+    def send_request(method, path, body, query, extra = nil)
       query = (query || {}).transform_keys(&:to_s).reject { |_, v| v.nil? }
       query["org"] = @org if @org && !@org.empty? && !query.key?("org")
       url = "#{@base_url}/#{path.to_s.sub(%r{\A/+}, '')}"
@@ -90,6 +91,7 @@ module Linearjeph
       json = body.nil? ? nil : JSON.generate(body)
       headers = { "Authorization" => "Bearer #{@api_key}", "User-Agent" => "linearjeph-ruby/#{VERSION}", "Accept" => "application/json" }
       headers["Content-Type"] = "application/json" if json
+      (extra || {}).each { |k, v| headers[k.to_s] = v.to_s unless v.nil? || v.to_s.empty? }
       tries = method == "GET" ? 1 + @retries : 1
       last = nil
       tries.times do |attempt|

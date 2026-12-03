@@ -8,6 +8,7 @@ require "linearjeph/ops_api"
 require "linearjeph/models_api"
 require "linearjeph/agents_api"
 require "linearjeph/comply_api"
+require "linearjeph/email_api"
 
 # LINEARJEPH SDK. Prophecy lives in Linearjeph::Prophecy, the product API client in Linearjeph::Client.
 module Linearjeph

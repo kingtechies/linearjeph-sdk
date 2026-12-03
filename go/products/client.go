@@ -1,4 +1,4 @@
-// Package products is the LINEARJEPH product API client for Go: Fix, Shield, Ops, Models, Agents and Comply.
+// Package products is the LINEARJEPH product API client for Go: Fix, Shield, Ops, Models, Agents, Comply and Email.
 // It authenticates with an API key (ljk_...), sends JSON, retries 429 and 5xx on GET with backoff (honouring
 // Retry-After) and returns a typed *ApiError for every non-2xx answer. Standard library only.
 package products
@@ -57,7 +57,7 @@ type Options struct {
 	HTTPClient   *http.Client  // optional custom client
 }
 
-// Client talks to the product API. Use the namespaces: Fix, Shield, Ops, Models, Agents, Comply.
+// Client talks to the product API. Use the namespaces: Fix, Shield, Ops, Models, Agents, Comply, Email.
 type Client struct {
 	o      Options
 	base   string
@@ -68,6 +68,7 @@ type Client struct {
 	Models *Models
 	Agents *Agents
 	Comply *Comply
+	Email  *Email
 }
 
 // New builds a client. It fails when no API key is available.
@@ -105,10 +106,16 @@ func New(o Options) (*Client, error) {
 	}
 	c.Fix, c.Shield, c.Ops = &Fix{c}, &Shield{c}, &Ops{c}
 	c.Models, c.Agents, c.Comply = &Models{c}, &Agents{c}, &Comply{c}
+	c.Email = newEmail(c)
 	return c, nil
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body any, q Query) ([]byte, http.Header, error) {
+	return c.doH(ctx, method, path, body, q, nil)
+}
+
+// doH is do with extra request headers (empty values are skipped).
+func (c *Client) doH(ctx context.Context, method, path string, body any, q Query, extra map[string]string) ([]byte, http.Header, error) {
 	method = strings.ToUpper(method)
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path
@@ -156,6 +163,11 @@ func (c *Client) do(ctx context.Context, method, path string, body any, q Query)
 		req.Header.Set("Accept", "application/json")
 		if payload != nil {
 			req.Header.Set("Content-Type", "application/json")
+		}
+		for k, v := range extra {
+			if v != "" {
+				req.Header.Set(k, v)
+			}
 		}
 		rctx, cancel := context.WithTimeout(ctx, c.o.Timeout)
 		resp, err := c.httpc.Do(req.WithContext(rctx))
@@ -243,7 +255,12 @@ func sleep(ctx context.Context, d time.Duration) error {
 // Request calls any route. The answer is the decoded JSON object (an empty object for 204, {"data": ...} for a JSON
 // list or scalar, {"raw": "..."} for non-JSON text). Paths are absolute, such as "/api/v1/fixops/overview".
 func (c *Client) Request(ctx context.Context, method, path string, body any, q Query) (JSON, error) {
-	data, hdr, err := c.do(ctx, method, path, body, q)
+	return c.RequestWithHeaders(ctx, method, path, body, q, nil)
+}
+
+// RequestWithHeaders is Request with extra request headers, such as Idempotency-Key.
+func (c *Client) RequestWithHeaders(ctx context.Context, method, path string, body any, q Query, headers map[string]string) (JSON, error) {
+	data, hdr, err := c.doH(ctx, method, path, body, q, headers)
 	if err != nil {
 		return nil, err
 	}

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -166,6 +168,58 @@ func TestFixRunNoWaitAndUsage(t *testing.T) {
 		t.Fatal(code, out)
 	}
 	if code, _, _ := exec("fix", "run", "--project", "2"); code != 2 {
+		t.Fatal(code)
+	}
+}
+
+func emailServer(t *testing.T, status int, body any) *[]string {
+	var seen []string
+	setup(t, func(w http.ResponseWriter, r *http.Request) {
+		b := new(bytes.Buffer)
+		_, _ = b.ReadFrom(r.Body)
+		seen = append(seen, r.Header.Get("Idempotency-Key"), b.String())
+		j(w, status, body)
+	})
+	return &seen
+}
+
+func TestEmailSendOK(t *testing.T) {
+	seen := emailServer(t, 200, map[string]any{"id": "m1", "status": "queued"})
+	page := filepath.Join(t.TempDir(), "p.html")
+	_ = os.WriteFile(page, []byte("<b>hi</b>"), 0o600)
+	code, out, e := exec("email", "send", "--from", "a@acme.com", "--to", "b@x.com", "--to", "c@x.com,d@x.com", "--cc", "e@x.com",
+		"--subject", "Hi", "--html-file", page, "--attach", page, "--idempotency-key", "k1", "--json")
+	if code != 0 || !strings.Contains(out, `"m1"`) {
+		t.Fatal(code, out, e)
+	}
+	var b map[string]any
+	_ = json.Unmarshal([]byte((*seen)[1]), &b)
+	if (*seen)[0] != "k1" || len(b["to"].([]any)) != 3 || b["html"] != "<b>hi</b>" || len(b["attachments"].([]any)) != 1 {
+		t.Fatal(*seen)
+	}
+}
+
+func TestEmailSendExitCodes(t *testing.T) {
+	base := []string{"email", "send", "--from", "a@acme.com", "--to", "b@x.com", "--subject", "s"}
+	emailServer(t, 402, map[string]any{"error": map[string]any{"code": "limit_reached", "message": "Monthly limit reached."}})
+	if code, _, e := exec(append(base, "--text", "t")...); code != 1 || !strings.Contains(e, "limit_reached") {
+		t.Fatal(code, e)
+	}
+	emailServer(t, 502, map[string]any{"error": map[string]any{"code": "upstream_error", "message": "Try again."}})
+	if code, _, _ := exec(append(base, "--text", "t")...); code != 2 {
+		t.Fatal(code)
+	}
+	emailServer(t, 401, map[string]any{"error": map[string]any{"code": "unauthorized", "message": "Bad key."}})
+	if code, _, _ := exec(append(base, "--text", "t")...); code != 2 {
+		t.Fatal(code)
+	}
+	if code, _, _ := exec(base...); code != 2 {
+		t.Fatal(code)
+	}
+	if code, _, _ := exec(append(base, "--text", "t", "--attach", "/nonexistent/file")...); code != 2 {
+		t.Fatal(code)
+	}
+	if code, _, _ := exec("email", "send", "--to", "b@x.com"); code != 2 {
 		t.Fatal(code)
 	}
 }

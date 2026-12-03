@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 "use strict";
 /**
- * lj: command line for the LINEARJEPH product APIs (Fix, Shield, Ops, Models, Agents, Comply).
+ * lj: command line for the LINEARJEPH product APIs (Fix, Shield, Ops, Models, Agents, Comply, Email).
  * Key: --key, then LJ_API_KEY, then ~/.config/linearjeph/credentials (written by `lj login`, mode 0600, never printed).
- * Exit codes: 0 ok, 1 gate failed / job or scan failed, 2 usage, auth, API or network error.
+ * Exit codes: 0 ok, 1 gate failed / job or scan failed / email send rejected, 2 usage, auth, API or network error.
  */
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { Client, ApiError, SDK_VERSION, SEVERITIES, FIX_BAD, gateFindings } = require("../products.cjs");
+const { Client, ApiError, SDK_VERSION, SEVERITIES, FIX_BAD, SEND_REJECTED, gateFindings } = require("../products.cjs");
 
 // ------------------------------------------------------------------------------------------------ help
 const HELP = {
-  _: `lj ${SDK_VERSION}: command line for LINEARJEPH Fix, Shield, Ops, Models, Agents and Comply
+  _: `lj ${SDK_VERSION}: command line for LINEARJEPH Fix, Shield, Ops, Models, Agents, Comply and Email
 
 usage: lj <command> [options]
 
@@ -25,6 +25,7 @@ usage: lj <command> [options]
   models <cmd>            AI endpoints and fine-tuning
   agents <cmd>            hosted agents
   comply <cmd>            compliance status, tasks and the audit package
+  email <cmd>             send email, sending domains, messages, usage
   api <METHOD> <path> [--data json]   call any route under /api/v1/
 
 Run "lj <product> --help" for the commands of one product.
@@ -36,7 +37,7 @@ global options:
   --json           print raw JSON instead of tables
   -h, --help       this help
 
-exit codes: 0 ok, 1 gate failed / job or scan failed, 2 usage, auth, API or network error`,
+exit codes: 0 ok, 1 gate failed / job or scan failed / email send rejected, 2 usage, auth, API or network error`,
   fix: `lj fix <command>
 
   jobs [--project ID] [--status S]          list fix jobs
@@ -76,6 +77,18 @@ exit codes: 0 ok, 1 gate failed / job or scan failed, 2 usage, auth, API or netw
   list                                      hosted agents
   run <id> [--input json] [--wait]          start a run (--wait: poll; exit 1 if it did not succeed)
   runs <id>                                 recent runs`,
+  email: `lj email <command>   (API key scope: email)
+
+  send --from "Name <addr@domain>" --to ADDR [--to ADDR]... [--cc ADDR]... [--bcc ADDR]... --subject S
+       (--text T | --html H | --html-file FILE) [--reply-to ADDR] [--attach FILE]... [--idempotency-key K]
+                                            send a message; exit 1 if it is rejected (unverified domain, limit, suspended)
+  domains                                   list sending domains
+  domains add NAME                          add a domain and show the DNS records to publish
+  domains verify ID                         check the DNS records
+  domains dns ID                            publish the records for you (domains in your LINEARJEPH DNS zones)
+  domains rm ID                             remove a domain
+  messages [--status S] [--limit N]         recent messages
+  usage                                     plan, emails and domains used`,
   comply: `lj comply <command>
 
   status                                    frameworks and automatic checks
@@ -85,7 +98,9 @@ exit codes: 0 ok, 1 gate failed / job or scan failed, 2 usage, auth, API or netw
 };
 
 const VALUE_FLAGS = new Set(["key", "base-url", "org", "project", "issue", "title", "test-command", "repro-command", "severity", "fail-on", "status", "scan", "out",
-  "data", "timeout", "interval", "reason", "input", "max-files"]);
+  "data", "timeout", "interval", "reason", "input", "max-files",
+  "from", "to", "cc", "bcc", "subject", "text", "html", "html-file", "reply-to", "attach", "idempotency-key", "limit"]);
+const REPEAT_FLAGS = new Set(["to", "cc", "bcc", "attach"]);
 const BOOL_FLAGS = new Set(["json", "wait", "no-wait", "help", "h", "analyse", "analyze", "private", "no-verify", "version"]);
 class Usage extends Error {}
 
@@ -101,7 +116,7 @@ function parse(argv) {
     if (!VALUE_FLAGS.has(name)) throw new Usage(`unknown option --${name}`);
     const v = eq < 0 ? argv[++i] : a.slice(eq + 1);
     if (v === undefined) throw new Usage(`--${name} needs a value`);
-    flags[name] = v;
+    if (REPEAT_FLAGS.has(name)) (flags[name] = flags[name] || []).push(v); else flags[name] = v;
   }
   return { args, flags };
 }
@@ -173,7 +188,7 @@ async function main(argv, env = process.env, io = {}) {
     }
     if (cmd === "login") return await login(flags, env, out, err);
 
-    if (!["whoami", "fix", "shield", "ops", "models", "agents", "comply", "api"].includes(cmd)) { err(`lj: unknown command "${cmd}"\nrun "lj --help" for usage`); return 2; }
+    if (!["whoami", "fix", "shield", "ops", "models", "agents", "comply", "email", "api"].includes(cmd)) { err(`lj: unknown command "${cmd}"\nrun "lj --help" for usage`); return 2; }
     const creds = readCredentials(env);
     const key = flags.key || env.LJ_API_KEY || creds.api_key;
     if (!key) { err("lj: no API key. Run \"lj login\", set LJ_API_KEY or pass --key."); return 2; }
@@ -189,7 +204,7 @@ async function main(argv, env = process.env, io = {}) {
     }
     if (cmd === "api") return await apiCall(ctx, args.slice(1));
     if (!sub) { err(HELP[cmd]); return 2; }
-    const handlers = { fix, shield, ops, models, agents, comply };
+    const handlers = { fix, shield, ops, models, agents, comply, email };
     const rc = await handlers[cmd](sub, ctx);
     if (rc === undefined) { err(`lj ${cmd}: unknown command "${sub}"\n\n${HELP[cmd]}`); return 2; }
     return rc;
@@ -474,6 +489,56 @@ async function comply(sub, ctx) {
       const file = flags.out || "audit-package.zip";
       fs.writeFileSync(file, buf);
       ctx.show({ file, bytes: buf.length }, () => `wrote ${buf.length} bytes to ${file}`); return 0;
+    }
+    default: return undefined;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ email
+const addresses = (v) => (v || []).flatMap((x) => String(x).split(",")).map((x) => x.trim()).filter(Boolean);
+async function email(sub, ctx) {
+  const { c, flags } = ctx;
+  switch (sub) {
+    case "send": {
+      const to = addresses(flags.to);
+      if (!flags.from || !to.length || flags.subject === undefined) throw new Usage('usage: lj email send --from "Name <addr@domain>" --to ADDR --subject S (--text T | --html H | --html-file FILE)');
+      let html = flags.html;
+      if (flags["html-file"]) { try { html = fs.readFileSync(flags["html-file"], "utf8"); } catch (e) { throw new Usage(`cannot read ${flags["html-file"]}: ${e.code || e.message}`); } }
+      if (!flags.text && !html) throw new Usage("give --text, --html or --html-file");
+      for (const f of flags.attach || []) { try { if (!fs.statSync(f).isFile()) throw new Error(); } catch (_) { throw new Usage(`cannot read attachment: ${f}`); } }
+      let r;
+      try {
+        r = await c.email.send({ from: flags.from, to, cc: addresses(flags.cc), bcc: addresses(flags.bcc), subject: flags.subject, text: flags.text, html,
+          replyTo: flags["reply-to"], attachments: flags.attach, idempotencyKey: flags["idempotency-key"] });
+      } catch (e) {
+        if (e instanceof ApiError && SEND_REJECTED.includes(e.code)) { ctx.err(`lj: send rejected: ${e.message} (${e.code}, HTTP ${e.status})`); return 1; }
+        throw e;
+      }
+      ctx.show(r, () => kv(Object.entries(r || {}).filter(([, v]) => typeof v !== "object")));
+      return r && ["failed", "rejected"].includes(r.status) ? 1 : 0;
+    }
+    case "domains": {
+      const [action, target] = ctx.args;
+      const domainText = (d) => kv([["id", d.id], ["name", d.name], ["status", d.status], ["region", d.region], ["verified", d.verified_at]]) +
+        (d.records && d.records.length ? `\n\nDNS records\n${table(d.records, [["TYPE", "type"], ["NAME", "name"], ["VALUE", "value"], ["PRIORITY", "priority"], ["STATUS", "status"]])}` : "");
+      if (action === undefined) {
+        const r = await c.email.domains.list();
+        ctx.show(r, () => table(results(r), [["ID", "id"], ["NAME", "name"], ["STATUS", "status"], ["REGION", "region"], ["VERIFIED", "verified_at"]])); return 0;
+      }
+      if (!["add", "verify", "dns", "rm"].includes(action)) throw new Usage("usage: lj email domains [add NAME | verify ID | dns ID | rm ID]");
+      if (!target) throw new Usage(`usage: lj email domains ${action} ${action === "add" ? "NAME" : "ID"}`);
+      if (action === "rm") { await c.email.domains.delete(target); ctx.show({ deleted: target }, () => `deleted domain ${target}`); return 0; }
+      const r = await (action === "add" ? c.email.domains.create(target) : action === "verify" ? c.email.domains.verify(target) : c.email.domains.autoDns(target));
+      ctx.show(r, () => domainText(r || {})); return 0;
+    }
+    case "messages": {
+      const r = await c.email.messages.list({ status: flags.status, limit: flags.limit });
+      ctx.show(r, () => table(results(r), [["ID", "id"], ["STATUS", "status"], ["FROM", "from_address"], ["TO", "to"], ["SUBJECT", "subject"], ["CREATED", "created_at"]])); return 0;
+    }
+    case "usage": {
+      const r = await c.email.usage();
+      const e = r.emails || {}, d = r.domains || {};
+      ctx.show(r, () => kv([["plan", r.plan], ["emails", `${e.used} / ${e.limit} (period ends ${e.period_end})`], ["domains", `${d.used} / ${d.limit}`], ["suspended", String(!!r.suspended)], ["reason", r.reason]])); return 0;
     }
     default: return undefined;
   }

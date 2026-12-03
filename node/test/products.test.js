@@ -52,7 +52,7 @@ test("client sends bearer auth, user agent and JSON, and builds typed errors", a
     const w = await c.whoami();
     assert.equal(w.organization.name, "Acme");
     assert.equal(f.calls[0].auth, "Bearer " + KEY);
-    assert.match(f.calls[0].ua, /^linearjeph-node\/1\.3\.0$/);
+    assert.match(f.calls[0].ua, /^linearjeph-node\/1\.4\.0$/);
     assert.equal(f.calls[0].query.org, "9");
     await assert.rejects(c.fix.jobs.reject(5, "no"), (e) => e instanceof ApiError && e.status === 402 && e.code === "not_subscribed" && e.message === "Subscribe first.");
     assert.deepEqual(f.calls[1].body, { reason: "no" });

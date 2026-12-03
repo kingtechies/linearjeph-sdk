@@ -83,7 +83,7 @@ $ref = new LJ();
 eq('env key accepted', $ref instanceof LJ, true);
 putenv('LJ_API_KEY');
 putenv('LJ_BASE_URL');
-eq('version', LJ::VERSION, '1.3.0');
+eq('version', LJ::VERSION, '1.4.0');
 check('Linearjeph prefix also autoloads', class_exists('Linearjeph\Products\ApiError'));
 
 // headers + whoami
@@ -93,7 +93,7 @@ $who = $mk()->whoami();
 $r = $reqs()[0];
 eq('whoami name', $who['organization']['name'], 'Acme');
 eq('bearer header', $r['authorization'], "Bearer $fakeKey");
-eq('user agent', $r['user_agent'], 'linearjeph-php/1.3.0');
+eq('user agent', $r['user_agent'], 'linearjeph-php/1.4.0');
 
 // errors
 $reset();
@@ -251,6 +251,76 @@ check('gate rejects unknown severity', $threw);
 $reset();
 $script(['GET /api/v1/shield/vibe/scans/8' => [[200, ['id' => 8, 'status' => 'running']], [200, ['id' => 8, 'status' => 'done', 'findings' => []]]]]);
 eq('waitVibeScan', $lj->shield->waitVibeScan(8, 5)['status'], 'done');
+
+// email
+$reset();
+$script([
+    'POST /api/v1/email/send' => [[200, ['id' => 'm1', 'status' => 'queued']]],
+    'GET /api/v1/email/domains' => [[200, ['results' => [['id' => 1, 'name' => 'acme.com']]]]],
+    'POST /api/v1/email/domains' => [[200, ['id' => 2, 'name' => 'x.com', 'records' => []]]],
+    'GET /api/v1/email/domains/2' => [[200, ['id' => 2]]],
+    'POST /api/v1/email/domains/2/verify' => [[200, ['id' => 2, 'status' => 'verified']]],
+    'POST /api/v1/email/domains/2/auto-dns' => [[200, ['id' => 2]]],
+    'DELETE /api/v1/email/domains/2' => [[200, ['ok' => true]]],
+    'GET /api/v1/email/messages' => [[200, ['results' => []]]],
+    'GET /api/v1/email/messages/m1' => [[200, ['id' => 'm1']]],
+    'GET /api/v1/email/usage' => [[200, ['plan' => 'starter']]],
+]);
+$em = $mk();
+$attFile = sys_get_temp_dir() . '/lj-att-' . bin2hex(random_bytes(3)) . '.txt';
+file_put_contents($attFile, 'hello');
+$res = $em->email->send([
+    'from' => 'Acme <hi@acme.com>', 'to' => ['a@x.com', 'b@x.com'], 'cc' => 'c@x.com', 'reply_to' => 'r@acme.com', 'subject' => 'Hi',
+    'html' => '<p>x</p>', 'text' => 'x', 'headers' => ['X-A' => '1'], 'tags' => [['name' => 'k', 'value' => 'v']],
+    'attachments' => [$attFile, ['filename' => 'raw.bin', 'data' => "\x00\x01"], ['filename' => 'done.txt', 'content' => 'ZG9uZQ==']],
+    'idempotency_key' => 'order-42',
+]);
+@unlink($attFile);
+eq('email send answer', $res, ['id' => 'm1', 'status' => 'queued']);
+$r = $reqs()[0];
+eq('email send path', $r['path'], '/api/v1/email/send');
+eq('idempotency header', $r['idempotency_key'], 'order-42');
+eq('email from', $r['body']['from'], 'Acme <hi@acme.com>');
+eq('email to list', $r['body']['to'], ['a@x.com', 'b@x.com']);
+eq('email reply_to', $r['body']['reply_to'], 'r@acme.com');
+eq('attachment file base64', base64_decode($r['body']['attachments'][0]['content']), 'hello');
+eq('attachment file name', str_ends_with($r['body']['attachments'][0]['filename'], '.txt'), true);
+eq('attachment bytes base64', base64_decode($r['body']['attachments'][1]['content']), "\x00\x01");
+eq('attachment ready base64', $r['body']['attachments'][2]['content'], 'ZG9uZQ==');
+eq('no bcc when empty', array_key_exists('bcc', $r['body']), false);
+$em->email->send(['from' => 'a@acme.com', 'to' => 'b@x.com', 'subject' => 's', 'text' => 't']);
+eq('no idempotency header without key', $reqs()[1]['idempotency_key'], null);
+eq('email domains list', $em->email->domains->list()['results'][0]['name'], 'acme.com');
+eq('email domain create', $em->email->domains->create('x.com')['id'], 2);
+$em->email->domains->get(2);
+eq('email domain verify', $em->email->domains->verify(2)['status'], 'verified');
+$em->email->domains->autoDns(2);
+$em->email->domains->delete(2);
+$em->email->messages->list('bounced', 5, 10);
+$em->email->messages->get('m1');
+eq('email usage', $em->email->usage()['plan'], 'starter');
+$paths = array_map(static fn($q) => $q['method'] . ' ' . $q['uri'], $reqs());
+eq('email routes', array_slice($paths, 2), ['GET /api/v1/email/domains', 'POST /api/v1/email/domains', 'GET /api/v1/email/domains/2',
+    'POST /api/v1/email/domains/2/verify', 'POST /api/v1/email/domains/2/auto-dns', 'DELETE /api/v1/email/domains/2',
+    'GET /api/v1/email/messages?status=bounced&limit=5&offset=10', 'GET /api/v1/email/messages/m1', 'GET /api/v1/email/usage']);
+$reset();
+$script(['POST /api/v1/email/send' => [[422, ['error' => ['code' => 'domain_not_verified', 'message' => 'Verify acme.com first.']]]]]);
+try {
+    $mk()->email->send(['from' => 'a@acme.com', 'to' => 'b@x.com', 'subject' => 's', 'text' => 't']);
+    check('send 422 throws', false);
+} catch (ApiError $e) {
+    eq('send error code', $e->errorCode(), 'domain_not_verified');
+    eq('send error status', $e->status(), 422);
+    check('rejected code listed', in_array($e->errorCode(), \LinearJeph\Products\Email::REJECTED_CODES, true));
+}
+eq('send not retried', count($reqs()), 1);
+$threw = false;
+try {
+    \LinearJeph\Products\Email::encodeAttachment('/nonexistent/file');
+} catch (\InvalidArgumentException) {
+    $threw = true;
+}
+check('missing attachment file throws', $threw);
 
 if (!empty($standalone)) {
     echo "\n$passed passed, $failed failed\n";

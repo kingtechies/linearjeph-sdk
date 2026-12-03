@@ -1,11 +1,11 @@
 """The `lj` command line for the LINEARJEPH product SDKs. Standard library only.
 
     lj login | logout | whoami
-    lj fix | shield | ops | models | agents | comply ...
+    lj fix | shield | ops | models | agents | comply | email ...
     lj api GET fixops/jobs
 
 Key lookup: --key, then $LJ_API_KEY, then ~/.config/linearjeph/credentials. Output is a table, or raw JSON with --json.
-Exit codes: 0 ok, 1 gate or job failed, 2 usage, auth or API error.
+Exit codes: 0 ok, 1 gate, job or send failed (`lj email send` rejected), 2 usage, auth or API error.
 """
 import argparse
 import getpass
@@ -17,7 +17,10 @@ from . import products
 from .products import ApiError, Client, severity_rank
 
 EXIT_OK, EXIT_FAIL, EXIT_USAGE = 0, 1, 2
-PRODUCTS = ("fix", "shield", "ops", "models", "agents", "comply")
+PRODUCTS = ("fix", "shield", "ops", "models", "agents", "comply", "email")
+# API error codes of POST email/send that mean "the message was refused" (exit 1) rather than a broken call (exit 2)
+SEND_REJECTED = ("invalid", "domain_not_verified", "not_subscribed", "limit_reached", "insufficient_credit", "rate_limited",
+                 "suspended", "sending_disabled")
 
 
 class UsageError(Exception):
@@ -420,6 +423,91 @@ def cmd_comply(c, a, out):
     return EXIT_OK
 
 
+def _addresses(values):
+    out = []
+    for v in values or []:
+        out.extend(x.strip() for x in str(v).split(",") if x.strip())
+    return out
+
+
+def _read_text(path, what):
+    try:
+        with open(path, "r") as fh:
+            return fh.read()
+    except OSError as exc:
+        raise UsageError("cannot read %s: %s" % (what, exc))
+
+
+def _email_send(c, a, out):
+    to = _addresses(a.to)
+    if not to:
+        raise UsageError("give at least one --to address")
+    html = a.html
+    if a.html_file:
+        html = _read_text(a.html_file, a.html_file)
+    if not (a.text or html):
+        raise UsageError("give --text, --html or --html-file")
+    for path in a.attach or []:
+        if not os.path.isfile(path):
+            raise UsageError("cannot read attachment: %s" % path)
+    try:
+        res = c.email.send(a.from_addr, to, a.subject, html=html, text=a.text, cc=_addresses(a.cc) or None,
+                           bcc=_addresses(a.bcc) or None, reply_to=a.reply_to, attachments=a.attach or None,
+                           idempotency_key=a.idempotency_key)
+    except ApiError as exc:
+        if exc.code in SEND_REJECTED:
+            out.note("lj: send rejected: %s (%s, HTTP %s)" % (exc.message, exc.code, exc.status))
+            return EXIT_FAIL
+        raise
+    out.emit(res, lambda d: render_kv(d) if isinstance(d, dict) else str(d))
+    return EXIT_FAIL if isinstance(res, dict) and res.get("status") in ("failed", "rejected") else EXIT_OK
+
+
+def _domain_text(d):
+    t = render_kv(d, ["id", "name", "status", "region", "created_at", "verified_at"])
+    if d.get("records"):
+        t += "\n\nDNS records\n" + render_table(d["records"], [("TYPE", "type"), ("NAME", "name"), ("VALUE", "value"),
+                                                                ("PRIORITY", "priority"), ("STATUS", "status")])
+    return t
+
+
+def cmd_email(c, a, out):
+    sub = a.email_cmd
+    if sub == "send":
+        return _email_send(c, a, out)
+    if sub == "domains":
+        action, target = a.action, a.target
+        if action is None:
+            out.emit(c.email.domains.list(), lambda d: render_table(_results(d), [
+                ("ID", "id"), ("NAME", "name"), ("STATUS", "status"), ("REGION", "region"), ("VERIFIED", "verified_at")]))
+            return EXIT_OK
+        if not target:
+            raise UsageError("`lj email domains %s` needs a %s" % (action, "name" if action == "add" else "domain id"))
+        if action == "add":
+            out.emit(c.email.domains.create(target), _domain_text)
+        elif action == "verify":
+            out.emit(c.email.domains.verify(target), _domain_text)
+        elif action == "dns":
+            out.emit(c.email.domains.auto_dns(target), lambda d: _domain_text(d) if isinstance(d, dict) else str(d))
+        elif action == "rm":
+            c.email.domains.delete(target)
+            out.emit({"deleted": target}, lambda d: "deleted domain %s" % d["deleted"])
+    elif sub == "messages":
+        out.emit(c.email.messages.list(status=a.status, limit=a.limit), lambda d: render_table(_results(d), [
+            ("ID", "id"), ("STATUS", "status"), ("FROM", "from_address"), ("TO", "to"), ("SUBJECT", "subject"),
+            ("CREATED", "created_at")]))
+    elif sub == "usage":
+        def text(d):
+            e, dm = d.get("emails") or {}, d.get("domains") or {}
+            lines = ["plan       %s" % d.get("plan"), "emails     %s / %s (period ends %s)" % (e.get("used"), e.get("limit"), e.get("period_end")),
+                     "domains    %s / %s" % (dm.get("used"), dm.get("limit")), "suspended  %s" % _cell(d.get("suspended"))]
+            if d.get("reason"):
+                lines.append("reason     %s" % d["reason"])
+            return "\n".join(lines)
+        out.emit(c.email.usage(), text)
+    return EXIT_OK
+
+
 def cmd_api(c, a, out):
     body = _json_arg(a.data, "--data")
     data = c.request(a.method.upper(), a.path, body)
@@ -460,8 +548,8 @@ def _common():
 def build_parser():
     common = _common()
     root = _Parser(prog="lj", parents=[common], formatter_class=argparse.RawDescriptionHelpFormatter,
-                   description="LINEARJEPH command line: Fix, Shield, Ops, Models, Agents and Comply.",
-                   epilog="Exit codes: 0 ok, 1 gate or job failed, 2 usage, auth or API error.\n"
+                   description="LINEARJEPH command line: Fix, Shield, Ops, Models, Agents and Comply and Email.",
+                   epilog="Exit codes: 0 ok, 1 gate, job or send failed, 2 usage, auth or API error.\n"
                           "Run `lj <product> --help` for the commands of a product.")
     root.add_argument("--version", action="version", version="lj " + products.SDK_VERSION)
     top = root.add_subparsers(dest="cmd", metavar="<command>")
@@ -535,13 +623,26 @@ def build_parser():
     leaf(cp, "recheck", "Re-run the automatic checks")
     leaf(cp, "export", "Download the audit package", arg("--out", help="file name (default audit-package.zip)"))
 
+    em = group("email", "Email Service: send, domains, messages, usage", "email_cmd")
+    leaf(em, "send", "Send an email from a verified domain (exit 1 if rejected)",
+         arg("--from", dest="from_addr", required=True, help="sender, e.g. 'Acme <hello@acme.com>'"),
+         arg("--to", action="append", required=True, help="recipient (repeat, or comma separated)"),
+         arg("--cc", action="append"), arg("--bcc", action="append"), arg("--subject", required=True),
+         arg("--text", help="plain text body"), arg("--html", help="HTML body"), arg("--html-file", help="read the HTML body from a file"),
+         arg("--reply-to"), arg("--attach", action="append", help="file to attach (repeatable)"),
+         arg("--idempotency-key", help="a retry with the same key never sends twice"))
+    leaf(em, "domains", "List sending domains, or: add NAME | verify ID | dns ID | rm ID",
+         arg("action", nargs="?", choices=("add", "verify", "dns", "rm")), arg("target", nargs="?", help="domain name (add) or id"))
+    leaf(em, "messages", "Recent messages", arg("--status"), arg("--limit", type=int))
+    leaf(em, "usage", "Plan, emails and domains used")
+
     leaf(top, "api", "Call any endpoint", arg("method", help="GET, POST, PATCH, PUT or DELETE"),
          arg("path", help="path under /api/v1/, e.g. fixops/jobs"), arg("--data", help="JSON body, or @file"))
     return root
 
 
 _HANDLERS = {"fix": cmd_fix, "shield": cmd_shield, "ops": cmd_ops, "models": cmd_models, "agents": cmd_agents,
-             "comply": cmd_comply, "api": cmd_api, "whoami": cmd_whoami}
+             "comply": cmd_comply, "email": cmd_email, "api": cmd_api, "whoami": cmd_whoami}
 
 
 def _resolve_client(args):

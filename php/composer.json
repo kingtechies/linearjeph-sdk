@@ -1,9 +1,9 @@
 {
     "name": "linearjeph/sdk",
-    "description": "LINEARJEPH for PHP and Laravel: Prophecy revenue forecasting and growth analytics (MRR/ARR projection, churn, feature impact, codebase scan, history import) plus the product API client for Fix, Shield, Ops, Models, Agents and Comply. Zero dependencies.",
+    "description": "LINEARJEPH for PHP and Laravel: Prophecy revenue forecasting and growth analytics (MRR/ARR projection, churn, feature impact, codebase scan, history import) plus the product API client for Fix, Shield, Ops, Models, Agents, Comply and Email. Zero dependencies.",
     "type": "library",
     "license": "MIT",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "keywords": [
         "revenue-forecasting",
         "mrr",

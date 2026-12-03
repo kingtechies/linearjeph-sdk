@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const zlib = require("node:zlib");
 const path = require("node:path");
 
-const SDK_VERSION = "1.3.0";
+const SDK_VERSION = "1.4.0";
 const DEFAULT_ENDPOINT = "https://linearjeph.cc";
 const EVENTS = "/ingest/v1/events";
 const HEARTBEAT = "/ingest/v1/heartbeat";

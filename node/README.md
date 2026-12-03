@@ -98,7 +98,7 @@ lj models list | lj agents run 7 --wait | lj comply export --out audit.zip
 lj api GET fixops/jobs
 ```
 
-`lj --help` and `lj <product> --help` list every command. Add `--json` for raw JSON. The key comes from `--key`, then `LJ_API_KEY`, then the saved credentials, and is never printed. Exit codes: 0 ok, 1 gate or job or scan failed, 2 usage, auth, API or network error. `linearjeph <product> ...` is the same command.
+`lj --help` and `lj <product> --help` list every command. Add `--json` for raw JSON. The key comes from `--key`, then `LJ_API_KEY`, then the saved credentials, and is never printed. Exit codes: 0 ok, 1 gate or job or scan failed (or an email send was rejected), 2 usage, auth, API or network error. `linearjeph <product> ...` is the same command.
 
 CI (GitHub Actions), failing the build on high or critical findings:
 
@@ -109,9 +109,31 @@ jobs:
     steps:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npx -y @linearjeph/sdk@1.3.0 shield gate --project 12 --fail-on high
+      - run: npx -y @linearjeph/sdk@1.4.0 shield gate --project 12 --fail-on high
         env:
           LJ_API_KEY: ${{ secrets.LJ_API_KEY }}
 ```
 
 With `npx` the command is `linearjeph shield gate ...` (the package's first binary); after `npm i -g @linearjeph/sdk` use `lj`.
+
+## Email Service
+
+Send transactional email from your own verified domains (paid product, API key scope `email`).
+
+```js
+const { Client } = require("@linearjeph/sdk/products");
+const lj = new Client();                                   // LJ_API_KEY, LJ_BASE_URL
+const dom = await lj.email.domains.create("acme.com");     // publish dom.records in DNS, or lj.email.domains.autoDns(dom.id)
+await lj.email.domains.verify(dom.id);
+await lj.email.send({ from: "Acme <hello@acme.com>", to: "you@example.com", subject: "Welcome", html: "<p>Hi</p>",
+  attachments: ["invoice.pdf"], idempotencyKey: "order-42" });
+console.log((await lj.email.usage()).emails);
+```
+
+```
+lj email send --from "Acme <hello@acme.com>" --to you@example.com --subject Welcome --text "Hi" --attach invoice.pdf
+lj email domains add acme.com | lj email domains verify 3 | lj email messages | lj email usage
+```
+
+`lj email send` exits 1 when the message is rejected, 2 on usage, auth or API errors.
+

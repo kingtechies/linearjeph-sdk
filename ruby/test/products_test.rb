@@ -94,7 +94,7 @@ class ProductsTest < Minitest::Test
 
   def test_constant_alias_and_version
     assert_same Linearjeph::Client, LinearJeph::Client
-    assert_equal "1.3.0", Linearjeph::VERSION
+    assert_equal "1.4.0", Linearjeph::VERSION
   end
 
   def test_requires_key_and_reads_env
@@ -114,7 +114,7 @@ class ProductsTest < Minitest::Test
     r = @srv.requests.first
     assert_equal "Acme", who["organization"]["name"]
     assert_equal "Bearer #{FAKE_KEY}", r.headers["authorization"]
-    assert_equal "linearjeph-ruby/1.3.0", r.headers["user-agent"]
+    assert_equal "linearjeph-ruby/1.4.0", r.headers["user-agent"]
   end
 
   def test_api_error

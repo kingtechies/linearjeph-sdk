@@ -121,13 +121,50 @@ export interface ComplyApi {
   export(): Promise<Buffer>;
 }
 
+export interface EmailAttachment { filename: string; content: string | Uint8Array; content_type?: string; contentType?: string }
+export interface EmailMessageInput {
+  /** "addr@domain" or "Name <addr@domain>"; the domain must be verified. */
+  from: string;
+  to: string | string[];
+  cc?: string | string[];
+  bcc?: string | string[];
+  replyTo?: string;
+  reply_to?: string;
+  subject: string;
+  html?: string;
+  text?: string;
+  headers?: Record<string, string>;
+  tags?: { name: string; value: string }[];
+  /** File paths, `{ path }`, or `{ filename, content }` where content is raw bytes or base64 text. */
+  attachments?: (string | EmailAttachment | { path: string; filename?: string; content_type?: string })[];
+  /** Sent as the Idempotency-Key header. */
+  idempotencyKey?: string;
+  idempotency_key?: string;
+}
+export interface EmailApi {
+  send(message: EmailMessageInput): Promise<{ id: string; status: string }>;
+  domains: {
+    list(): Promise<{ results: Json[] }>;
+    create(name: string): Promise<Json>;
+    get(id: number | string): Promise<Json>;
+    verify(id: number | string): Promise<Json>;
+    autoDns(id: number | string): Promise<Json>;
+    delete(id: number | string): Promise<Json>;
+  };
+  messages: { list(query?: { status?: string; limit?: number; offset?: number }): Promise<{ results: Json[] }>; get(id: number | string): Promise<Json> };
+  usage(): Promise<{ plan: string; emails: { used: number; limit: number; period_end: string }; domains: { used: number; limit: number }; suspended: boolean; reason: string }>;
+}
+/** Build an attachment from a file path or raw bytes (base64 encoded for you). */
+export function attachment(source: string | Uint8Array, filename?: string, contentType?: string): { filename: string; content: string; content_type?: string };
+export const SEND_REJECTED: string[];
+
 export class Client {
   constructor(opts?: ClientOptions | string);
   baseUrl: string;
   org: string | number | null;
-  fix: FixApi; shield: ShieldApi; ops: OpsApi; models: ModelsApi; agents: AgentsApi; comply: ComplyApi;
+  fix: FixApi; shield: ShieldApi; ops: OpsApi; models: ModelsApi; agents: AgentsApi; comply: ComplyApi; email: EmailApi;
   /** Any route. `path` is relative to /api/v1/ or absolute. Resolves to JSON, text (string), a Buffer or null. */
-  request(method: string, path: string, body?: Json, query?: Record<string, string | number | undefined>): Promise<any>;
+  request(method: string, path: string, body?: Json, query?: Record<string, string | number | undefined>, headers?: Record<string, string>): Promise<any>;
   whoami(): Promise<{ organization: { id: number; name: string }; scopes: string[]; key: { prefix: string; name: string; expires_at: string | null } }>;
 }
 

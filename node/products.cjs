@@ -1,10 +1,10 @@
 "use strict";
 /**
- * LINEARJEPH product API client: Fix, Shield, Ops, Models, Agents and Comply.
+ * LINEARJEPH product API client: Fix, Shield, Ops, Models, Agents, Comply and Email.
  * Zero dependencies (global fetch, Node >= 18). Authenticates with an API key (ljk_...) created in the dashboard.
  * Every method maps to one route in apps/api-core (see docs/product-sdk-contract.md); see ROUTES at the bottom.
  */
-const SDK_VERSION = "1.3.0";
+const SDK_VERSION = "1.4.0";
 const DEFAULT_BASE_URL = "https://linearjeph.cc";
 
 const SEVERITIES = ["info", "low", "medium", "high", "critical"];
@@ -47,14 +47,14 @@ class Client {
     this._fetch = o.fetch || null;
     Object.defineProperty(this, "apiKey", { enumerable: false, writable: true, value: this.apiKey });  // never serialised or logged
     this.fix = fixApi(this); this.shield = shieldApi(this); this.ops = opsApi(this);
-    this.models = modelsApi(this); this.agents = agentsApi(this); this.comply = complyApi(this);
+    this.models = modelsApi(this); this.agents = agentsApi(this); this.comply = complyApi(this); this.email = emailApi(this);
   }
 
   /**
    * Call any route. `path` is relative to /api/v1/ ("fixops/jobs") or absolute ("/api/v1/fixops/jobs").
    * Resolves to parsed JSON, a string (text), a Buffer (other types) or null (204).
    */
-  async request(method, path, body, query) {
+  async request(method, path, body, query, extraHeaders) {
     method = String(method || "GET").toUpperCase();
     if (!this.apiKey) throw new ApiError(0, "no_key", "No API key. Set LJ_API_KEY or pass apiKey.");
     let p = String(path || "");
@@ -64,6 +64,7 @@ class Client {
     for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== null && v !== "") params.append(k, String(v));
     const url = this.baseUrl + p + (params.toString() ? (p.includes("?") ? "&" : "?") + params.toString() : "");
     const headers = { Authorization: "Bearer " + this.apiKey, Accept: "application/json", "User-Agent": "linearjeph-node/" + SDK_VERSION };
+    for (const [k, v] of Object.entries(extraHeaders || {})) if (v !== undefined && v !== null && v !== "") headers[k] = String(v);
     let payload;
     if (body !== undefined && body !== null && method !== "GET" && method !== "HEAD") { payload = JSON.stringify(body); headers["Content-Type"] = "application/json"; }
     const doFetch = this._fetch || fetch;
@@ -320,6 +321,67 @@ function complyApi(c) {
   };
 }
 
+// ------------------------------------------------------------------------------------------------ email
+const SEND_REJECTED = ["invalid", "domain_not_verified", "not_subscribed", "limit_reached", "insufficient_credit", "rate_limited", "suspended", "sending_disabled"];
+
+/**
+ * Build an attachment `{ filename, content (base64), content_type? }` from a file path or raw bytes (Buffer/Uint8Array).
+ * `filename` is required for bytes.
+ */
+function attachment(source, filename, contentType) {
+  const fs = require("node:fs"), path = require("node:path");
+  let data;
+  if (typeof source === "string") { data = fs.readFileSync(source); filename = filename || path.basename(source); }
+  else if (source instanceof Uint8Array) { data = Buffer.from(source); if (!filename) throw new ApiError(0, "invalid", "filename is required for raw bytes"); }
+  else throw new ApiError(0, "invalid", "attachment source must be a file path or bytes");
+  const out = { filename, content: data.toString("base64") };
+  const types = { ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".txt": "text/plain", ".csv": "text/csv", ".html": "text/html", ".json": "application/json", ".zip": "application/zip" };
+  const ct = contentType || types[path.extname(filename).toLowerCase()];
+  if (ct) out.content_type = ct;
+  return out;
+}
+/** Items may be file paths, `{ path }`, `{ filename, content: Buffer|Uint8Array }` (encoded here) or ready `{ filename, content: base64 }`. */
+function attachments(list) {
+  return (list || []).map((a) => {
+    if (typeof a === "string") return attachment(a);
+    if (a && a.path && a.content === undefined) return attachment(a.path, a.filename, a.content_type || a.contentType);
+    if (a && a.content instanceof Uint8Array) return attachment(a.content, a.filename, a.content_type || a.contentType);
+    if (a && typeof a.content === "string") { const { contentType, ...rest } = a; return contentType && !rest.content_type ? { ...rest, content_type: contentType } : { ...rest }; }
+    throw new ApiError(0, "invalid", "attachment needs a file path or { filename, content }");
+  });
+}
+
+function emailApi(c) {
+  const g = (p, qy) => c.request("GET", p, undefined, qy), p = (path, body) => c.request("POST", path, body || {});
+  return {
+    /**
+     * Send one message from a verified domain. `to`, `cc` and `bcc` take an address or an array. Resolves to { id, status }.
+     * `idempotencyKey` is sent as the Idempotency-Key header: a retry with the same key never sends twice.
+     */
+    send: (m = {}) => {
+      const body = { from: m.from, to: m.to, subject: m.subject };
+      for (const k of ["cc", "bcc", "html", "text", "headers", "tags"]) if (m[k] !== undefined && m[k] !== null && m[k] !== "") body[k] = m[k];
+      const rt = m.replyTo !== undefined ? m.replyTo : m.reply_to;
+      if (rt) body.reply_to = rt;
+      if (m.attachments && m.attachments.length) body.attachments = attachments(m.attachments);
+      return c.request("POST", "email/send", body, undefined, { "Idempotency-Key": m.idempotencyKey || m.idempotency_key });
+    },
+    domains: {
+      list: () => g("email/domains"),
+      create: (name) => p("email/domains", { name }),      // the response lists the DNS records to publish
+      get: (domain) => g(`email/domains/${q(domain)}`),
+      verify: (domain) => p(`email/domains/${q(domain)}/verify`),
+      autoDns: (domain) => p(`email/domains/${q(domain)}/auto-dns`),   // only for names in one of your LINEARJEPH DNS zones
+      delete: (domain) => c.request("DELETE", `email/domains/${q(domain)}`),
+    },
+    messages: {
+      list: (qy) => g("email/messages", qy),                // { status, limit, offset }
+      get: (message) => g(`email/messages/${q(message)}`),
+    },
+    usage: () => g("email/usage"),
+  };
+}
+
 const ROUTES = {
   "fix.overview": "GET fixops/overview", "fix.jobs.list": "GET fixops/jobs", "fix.jobs.create": "POST fixops/jobs",
   "fix.jobs.get": "GET fixops/jobs/{id}", "fix.jobs.events": "GET fixops/jobs/{id}/events", "fix.jobs.cancel": "POST fixops/jobs/{id}/cancel",
@@ -351,7 +413,11 @@ const ROUTES = {
   "comply.overview": "GET comply/overview", "comply.compliance": "GET comply/compliance", "comply.framework": "GET comply/compliance/frameworks/{key}",
   "comply.tasks.list": "GET comply/compliance/tasks", "comply.tasks.create": "POST comply/compliance/tasks", "comply.tasks.update": "PATCH comply/compliance/tasks/{id}",
   "comply.recheck": "POST comply/compliance/recheck", "comply.export": "GET comply/compliance/export",
+  "email.send": "POST email/send", "email.domains.list": "GET email/domains", "email.domains.create": "POST email/domains",
+  "email.domains.get": "GET email/domains/{id}", "email.domains.verify": "POST email/domains/{id}/verify",
+  "email.domains.autoDns": "POST email/domains/{id}/auto-dns", "email.domains.delete": "DELETE email/domains/{id}",
+  "email.messages.list": "GET email/messages", "email.messages.get": "GET email/messages/{id}", "email.usage": "GET email/usage",
   whoami: "GET apikeys/whoami",
 };
 
-module.exports = { Client, ApiError, SDK_VERSION, DEFAULT_BASE_URL, SEVERITIES, FIX_FINAL, FIX_BAD, SCAN_FINAL, RUN_FINAL, FT_FINAL, BACKUP_FINAL, gateFindings, ROUTES };
+module.exports = { Client, ApiError, SDK_VERSION, DEFAULT_BASE_URL, SEVERITIES, FIX_FINAL, FIX_BAD, SCAN_FINAL, RUN_FINAL, FT_FINAL, BACKUP_FINAL, SEND_REJECTED, gateFindings, attachment, ROUTES };
