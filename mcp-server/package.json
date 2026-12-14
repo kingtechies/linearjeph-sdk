@@ -1,0 +1,31 @@
+{
+  "name": "@linearjeph/mcp-server",
+  "version": "0.1.0",
+  "mcpName": "io.github.kingtechies/linearjeph",
+  "description": "Model Context Protocol server for LINEARJEPH: vibe scans, shield gate, findings, FixOps jobs, email sending and account usage from your AI assistant.",
+  "keywords": ["mcp", "model-context-protocol", "linearjeph", "security-scan", "vibe-coding", "fixops", "email-api"],
+  "author": "kingtechies",
+  "license": "MIT",
+  "homepage": "https://linearjeph.cc/docs/sdk",
+  "repository": { "type": "git", "url": "git+https://github.com/kingtechies/linearjeph-sdk.git", "directory": "mcp-server" },
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": { "linearjeph-mcp": "dist/index.js" },
+  "files": ["dist", "README.md", "LICENSE", "server.json"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"require('fs').chmodSync('dist/index.js',0o755)\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

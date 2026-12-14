@@ -1,0 +1,82 @@
+name: LINEARJEPH Shield gate
+description: Run a LINEARJEPH Vibe Scan on your project and fail the build if it finds issues at or above a severity.
+author: kingtechies
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  api-key:
+    description: LINEARJEPH API key (ljk_...) with the shield scope. Pass it from a secret, never inline.
+    required: true
+  project:
+    description: Vibe Scan project id (shown in the dashboard under Shield).
+    required: true
+  fail-on:
+    description: Lowest severity that fails the build (low, medium, high or critical).
+    required: false
+    default: high
+  base-url:
+    description: API base URL. Leave empty for https://linearjeph.cc.
+    required: false
+    default: ""
+  timeout:
+    description: Seconds to wait for the scan to finish.
+    required: false
+    default: "900"
+  sdk-version:
+    description: Version of the linearjeph Python package to install (for example 1.4.0). Empty installs the latest; pin it for reproducible builds.
+    required: false
+    default: ""
+
+outputs:
+  result:
+    description: The gate result as JSON (passed, fail_on, scan, findings).
+    value: ${{ steps.gate.outputs.result }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the linearjeph SDK
+      shell: bash
+      env:
+        SDK_VERSION: ${{ inputs.sdk-version }}
+      run: |
+        set -euo pipefail
+        python3 -m venv "$RUNNER_TEMP/lj-venv"
+        if [ -n "$SDK_VERSION" ]; then
+          "$RUNNER_TEMP/lj-venv/bin/pip" install --quiet "linearjeph==$SDK_VERSION"
+        else
+          "$RUNNER_TEMP/lj-venv/bin/pip" install --quiet linearjeph
+        fi
+
+    - name: Run the shield gate
+      id: gate
+      shell: bash
+      env:
+        LJ_API_KEY: ${{ inputs.api-key }}
+        LJ_BASE_URL: ${{ inputs.base-url }}
+        LJ_PROJECT: ${{ inputs.project }}
+        LJ_FAIL_ON: ${{ inputs.fail-on }}
+        LJ_TIMEOUT: ${{ inputs.timeout }}
+      run: |
+        set -uo pipefail
+        if [ -z "$LJ_API_KEY" ]; then
+          echo "::error::api-key is empty. Add a repository secret (for example LJ_API_KEY) and pass it with secrets.LJ_API_KEY."
+          exit 2
+        fi
+        echo "::add-mask::$LJ_API_KEY"
+        [ -n "$LJ_BASE_URL" ] || unset LJ_BASE_URL
+        out="$RUNNER_TEMP/lj-gate.json"
+        "$RUNNER_TEMP/lj-venv/bin/lj" --json shield gate --project "$LJ_PROJECT" --fail-on "$LJ_FAIL_ON" --timeout "$LJ_TIMEOUT" >"$out"
+        code=$?
+        if [ -s "$out" ]; then
+          { echo "result<<LJ_EOF"; cat "$out"; echo; echo "LJ_EOF"; } >>"$GITHUB_OUTPUT"
+          cat "$out"
+        fi
+        if [ "$code" -eq 1 ]; then
+          echo "::error::LINEARJEPH shield gate failed: findings at or above $LJ_FAIL_ON, or the scan failed."
+        elif [ "$code" -ne 0 ]; then
+          echo "::error::LINEARJEPH CLI error (exit $code): check the key, its shield scope and the project id."
+        fi
+        exit "$code"

@@ -57,6 +57,13 @@ lj email domains add acme.com | lj email domains verify 3 | lj email messages | 
 
 `lj email send` exits 1 when the message is rejected (unverified domain, plan limit, suspended) and 2 on usage, auth or API errors. Go ships `lj email send` only.
 
+## MCP server and GitHub Action
+
+- **[`mcp-server/`](mcp-server)**: `@linearjeph/mcp-server`, a Model Context Protocol server. Your AI assistant (Claude, Cursor, VS Code) can run a Vibe Scan, gate a build, list findings, queue a FixOps job and send email with a `LJ_API_KEY`.
+  Run it with `npx -y @linearjeph/mcp-server@0.1.0`.
+- **[`github-action/`](github-action)**: the Shield gate. Fail a pull request when a Vibe Scan finds issues at or above a severity:
+  `uses: kingtechies/linearjeph-sdk/github-action@github-action/v0.1.0`.
+
 ## Prophecy in 30 seconds
 
 ```python
