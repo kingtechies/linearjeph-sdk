@@ -49,7 +49,7 @@ class Fake(object):
                 self.end_headers()
                 self.wfile.write(raw)
 
-            do_GET = do_POST = do_PATCH = do_DELETE = _do
+            do_GET = do_POST = do_PATCH = do_DELETE = do_PUT = _do
 
             def log_message(self, *a):
                 pass

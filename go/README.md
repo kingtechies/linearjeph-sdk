@@ -96,3 +96,114 @@ res, err := c.Email.Send(ctx, products.Message{From: "Acme <hello@acme.com>", To
 
 `lj email send` exits 1 when the message is rejected, 2 on usage, auth or API errors.
 
+## LJ Cards
+
+Read your LJ Cards and pay for orders from them (API key scope `cards`, free, no product needed). The SDK is read only: creating, funding, closing, revealing and sharing cards stays in the dashboard. An order that needs a team approval answers HTTP 202 and the SDK returns a typed `approval pending` result instead of failing.
+
+```go
+c, _ := products.New(products.Options{})
+cards, _ := c.Cards.List(ctx)                       // {"results": [...]}
+card, _ := c.Cards.Get(ctx, "7")
+txs, _ := c.Cards.Transactions(ctx, "7", 20, 0)     // id, limit, offset
+res, err := c.Cards.Pay(ctx, "/api/v1/<your-order-route>", products.JSON{"sku": "..."}, "7") // pay_with=ljcard, ljcard_id=7
+if err == nil && res.Pending != nil {
+	fmt.Println("waiting for approval", res.Pending.Approval)
+}
+```
+
+## LOF (Layers of Fintech)
+
+Fintech security in one module: identifier tokens, masking, integer-kobo money, NUBAN checks and standard crypto in the `lof` package (standard library only, safe to use anywhere), plus a server-side client (API key scope `lof`, active LOF subscription). Raw BVN, NIN, phone, email and account numbers never need to leave your system: send `lofh1_` tokens. Keep the `ljk_` key on your server, never in a browser or mobile app.
+
+```go
+import "github.com/kingtechies/linearjeph-sdk/go/lof"
+
+tok, _ := lof.Tokenize("bvn", "222-1234-5678")         // lofh1_634bec07...
+masked, _ := lof.Mask("phone", "08031234567")          // +234803****567
+kobo, _ := lof.ParseMoney("12.30")                     // int64 1230; never a float
+fee, _ := lof.FeeBps(10000, 150)                       // 150, half-up
+parts, _ := lof.Allocate(100, []int64{1, 1, 1})        // [34 33 33]
+ok := lof.NubanValid("058", "0123456785")              // true
+
+h, _ := lof.HashPIN("482913")                          // scrypt$32768$8$1$salt_b64$hash_b64
+lof.VerifyPIN("482913", h)                             // constant time
+lof.VerifyWebhook(secret, body, signatureHeader, time.Now().Unix(), 300) // t=<unix>,v1=<hmac-sha256 hex>
+sealed, _ := lof.Seal(key32, []byte("secret"), []byte("user-1")) // lofe1.<nonce>.<ct>, AES-256-GCM
+```
+
+Go has no argon2id in the standard library and this SDK takes no dependencies, so PIN hashing is scrypt, implemented from RFC 7914 on the standard library and tested against the RFC vectors. Hashes verify in the Ruby SDK too.
+
+```go
+c, _ := products.New(products.Options{})               // LJ_API_KEY, LJ_BASE_URL
+res, err := c.Lof.Assess(ctx, products.JSON{
+	"event": "transfer", "event_id": "evt-123", "user_ref": "u_9",
+	"identifiers": []products.JSON{{"kind": "bvn", "token": tok}},
+	"amount_kobo": 250000, "kyc_tier": 1, "channel": "app",
+})
+// res["decision"]: allow | step_up | review | deny
+c.Lof.Outcome(ctx, products.Str(res, "assessment_id"), "legit")
+c.Lof.Check(ctx, []products.JSON{{"kind": "bvn", "token": tok}}, []string{"102.89.33.7"})
+c.Lof.Report(ctx, products.JSON{"kind": "bvn", "token": tok, "category": "mule", "description": "..."})
+c.Lof.Posture(ctx, manifest)                            // lof.manifest/1, never source code
+c.Lof.LedgerSnapshot(ctx, products.JSON{"as_of": "2026-12-20", "accounts": accounts, "bank_balance_kobo": 100, "tolerance_kobo": 0})
+c.Lof.Sweep(ctx, products.JSON{"from_ref": "settlement", "to_ref": "sweep", "amount_kobo": 5000, "at": "...", "reference": "r1"})
+c.Lof.PolicyGet(ctx); c.Lof.PolicyPut(ctx, policy); c.Lof.Overview(ctx)
+```
+
+Writes carry an `Idempotency-Key` (Assess uses your `event_id`; override with `products.WithIdempotencyKey(ctx, key)`) and retry on 429, 5xx and network errors with backoff, so a repeat is never applied twice.
+
+### LOF v2: tokens, sessions, firewall guard
+
+All standard library. Details and the contract: `docs/lof/CONTRACT-v2.md` (§F, §J, §O, §R).
+
+```go
+// JWT: the allowlist is required; "none" is never accepted; the key type must match the algorithm.
+claims, err := lof.VerifyJWT(token, []lof.JWTKey{{KID: "2026-12", Public: rsaPub}},
+	lof.JWTOptions{Algorithms: []string{"RS256"}, Issuer: "https://id.example.ng", Audience: "api", Leeway: 30 * time.Second})
+tok, _ := lof.SignJWT(lof.JWTClaims("https://id.example.ng", "u_1", "api", 15*time.Minute, nil), lof.JWTKey{KID: "k1", Secret: secret32}, lof.HS256)
+
+s, _ := lof.SignSession("u_1", secret32, time.Hour); v, err := lof.VerifySession(s, secret32, oldSecret)
+cookie, _ := lof.BuildCookie(lof.CookieOptions{Name: "sid", Value: s, HostPrefix: true, SameSite: http.SameSiteStrictMode})
+rt, _ := lof.IssueRefresh(store, "u_1", 30*24*time.Hour); rt2, err := lof.RotateRefresh(store, rt.Token, 30*24*time.Hour) // reuse revokes the family
+hdr, _ := lof.SignRequest(secret32, "POST", "/v1/pay", body, time.Now().Unix())
+
+client := lof.SafeOutbound(lof.OutboundOptions{})       // refuses private IPs at connect time (DNS rebinding safe)
+dest, ok := lof.SafeRedirect(r.URL.Query().Get("next"), []string{"app.example.ng"})
+res := lof.WAF{}.Inspect(r.URL.Path, r.URL.RawQuery, body, r.Header.Get("Content-Type")) // report first, then block
+```
+
+Webhooks and the audit chain:
+
+```go
+body, ok := products.ReadLofWebhook(r, whsecSecret, 0)  // checks the LOF-Signature header (t=...,v1=...)
+res := c.Lof.VerifyChain(events)                         // local recompute; {OK, HeadSeq, HeadHash, FirstBadSeq}
+```
+
+The guard (`github.com/kingtechies/linearjeph-sdk/go/lof/guard`) evaluates the signed policy bundle locally and calls LOF only for classify, pass verification and assess. It fails open (a warning is logged at most once a minute) unless `FailClosed` is set.
+
+```go
+g, err := guard.New(guard.Config{
+	Lof: c.Lof, BundleKey: os.Getenv("LOF_BUNDLE_KEY"),     // lofbk_..., from c.Lof.BundleKeyCreate; keep it in your secret manager
+	TrustedProxies: []string{"10.0.0.0/8"},                 // X-Forwarded-For is only read from these
+	WAFMode: "report",                                      // switch to "block" once you have seen your traffic
+	CSRF: &guard.CSRFConfig{Secrets: [][]byte{csrfSecret}, SessionID: sessionID},
+	Tarpit: 3 * time.Second,
+})
+defer g.Close(ctx)                                          // flushes the batched events
+http.ListenAndServe(":8080", g.Middleware(mux))
+srv := &http.Server{ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 64 << 10}
+```
+
+Slow requests: set `ReadHeaderTimeout` and `MaxHeaderBytes` on your `http.Server` (the guard cannot act before the headers arrive); the guard adds a body read deadline (`BodyTimeout`, default 10 s) and a body cap (`MaxBody`, default 1 MiB, per route `max_body_kb`). The challenge pass is read from the `LOF-Challenge-Token` header (`LOF-Pass` is a deprecated alias) or the `lof_pass` cookie. Decisions: `challenge` is 401 with `LOF-Challenge: required`, `block` 403, `rate_limited` 429 with `Retry-After`, and every response carries `LOF-Request-Id`. Volumetric floods are absorbed at the edge, not by the SDK.
+
+Adapters (nothing is imported by the SDK):
+
+```go
+r.Use(g.Middleware)                                          // chi, gorilla/mux, net/http
+r.Use(func(c *gin.Context) {                                 // gin
+	if !g.Serve(c.Writer, c.Request, func(w http.ResponseWriter, req *http.Request) { c.Request = req; c.Next() }) { c.Abort() }
+})
+e.Use(echo.WrapMiddleware(g.Middleware))                     // echo
+```
+
+Extras: `guard.Idempotency(guard.IdempotencyConfig{})` (replay, 409 in flight, 422 key reuse), `lof.VerifyPINOrDummy` / `lof.CheckPINStrength` / `lof.PINLockout`, `slog.New(lof.NewRedactHandler(h))`, `lof.Kobo` and `lof.NullKobo` for `database/sql` (a float column is an error, never rounded), and `guard.AssessInterceptor` for gRPC unary calls (types mirror `grpc.UnaryServerInterceptor`; the adapter is four lines, see the package doc).

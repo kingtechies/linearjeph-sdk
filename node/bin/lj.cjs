@@ -12,7 +12,7 @@ const { Client, ApiError, SDK_VERSION, SEVERITIES, FIX_BAD, SEND_REJECTED, gateF
 
 // ------------------------------------------------------------------------------------------------ help
 const HELP = {
-  _: `lj ${SDK_VERSION}: command line for LINEARJEPH Fix, Shield, Ops, Models, Agents, Comply and Email
+  _: `lj ${SDK_VERSION}: command line for LINEARJEPH Fix, Shield, Ops, Models, Agents, Comply, Email and LJ Cards
 
 usage: lj <command> [options]
 
@@ -26,6 +26,8 @@ usage: lj <command> [options]
   agents <cmd>            hosted agents
   comply <cmd>            compliance status, tasks and the audit package
   email <cmd>             send email, sending domains, messages, usage
+  card <cmd>              LJ Cards: list, show, transactions (read only)
+  lof <cmd>               LOF fintech security: scan your code, kobo migration plan, posture, overview
   api <METHOD> <path> [--data json]   call any route under /api/v1/
 
 Run "lj <product> --help" for the commands of one product.
@@ -89,6 +91,21 @@ exit codes: 0 ok, 1 gate failed / job or scan failed / email send rejected, 2 us
   domains rm ID                             remove a domain
   messages [--status S] [--limit N]         recent messages
   usage                                     plan, emails and domains used`,
+  card: `lj card <command>   (API key scope: cards; read only)
+
+  list                                      cards you can spend from
+  show <id>                                 one card: balance, limits, status
+  transactions <id> [--limit N] [--offset N]  a card's transactions`,
+  lof: `lj lof <command>   (API key scope: lof; scan and kobo-plan need no key)
+
+  scan [dir] [--send] [--json] [--declare file.json] [--no-audit]
+                                            static scan of a project into a lof.manifest/1 manifest; source code is never sent.
+                                            --send posts the manifest to LOF posture (needs LJ_API_KEY) and prints the score.
+                                            --declare file.json adds your answers (dpo_appointed, dpia_done, ...); otherwise declared stays empty.
+  kobo-plan [dir] --dialect postgres|mysql  expand, backfill, verify, switch, contract SQL for each float money column
+  posture                                   latest posture run
+  overview                                  decisions, layers, posture, reconciliation
+  status                                    LOF subscription status`,
   comply: `lj comply <command>
 
   status                                    frameworks and automatic checks
@@ -98,10 +115,10 @@ exit codes: 0 ok, 1 gate failed / job or scan failed / email send rejected, 2 us
 };
 
 const VALUE_FLAGS = new Set(["key", "base-url", "org", "project", "issue", "title", "test-command", "repro-command", "severity", "fail-on", "status", "scan", "out",
-  "data", "timeout", "interval", "reason", "input", "max-files",
-  "from", "to", "cc", "bcc", "subject", "text", "html", "html-file", "reply-to", "attach", "idempotency-key", "limit"]);
+  "data", "timeout", "interval", "reason", "input", "max-files", "dialect", "declare",
+  "from", "to", "cc", "bcc", "subject", "text", "html", "html-file", "reply-to", "attach", "idempotency-key", "limit", "offset"]);
 const REPEAT_FLAGS = new Set(["to", "cc", "bcc", "attach"]);
-const BOOL_FLAGS = new Set(["json", "wait", "no-wait", "help", "h", "analyse", "analyze", "private", "no-verify", "version"]);
+const BOOL_FLAGS = new Set(["json", "wait", "no-wait", "help", "h", "analyse", "analyze", "private", "no-verify", "version", "send", "no-audit"]);
 class Usage extends Error {}
 
 function parse(argv) {
@@ -188,9 +205,12 @@ async function main(argv, env = process.env, io = {}) {
     }
     if (cmd === "login") return await login(flags, env, out, err);
 
-    if (!["whoami", "fix", "shield", "ops", "models", "agents", "comply", "email", "api"].includes(cmd)) { err(`lj: unknown command "${cmd}"\nrun "lj --help" for usage`); return 2; }
+    if (!["whoami", "fix", "shield", "ops", "models", "agents", "comply", "email", "card", "lof", "api"].includes(cmd)) { err(`lj: unknown command "${cmd}"\nrun "lj --help" for usage`); return 2; }
     const creds = readCredentials(env);
     const key = flags.key || env.LJ_API_KEY || creds.api_key;
+    if (cmd === "lof" && (sub === "kobo-plan" || (sub === "scan" && !flags.send))) {
+      return await lof(sub, { c: null, flags, args: args.slice(2), show, out, err, info, json });   // local only, no key needed
+    }
     if (!key) { err("lj: no API key. Run \"lj login\", set LJ_API_KEY or pass --key."); return 2; }
     const c = new Client({ apiKey: key, baseUrl: flags["base-url"] || env.LJ_BASE_URL || creds.base_url, org: flags.org,
       fetch: io.fetch });
@@ -204,7 +224,7 @@ async function main(argv, env = process.env, io = {}) {
     }
     if (cmd === "api") return await apiCall(ctx, args.slice(1));
     if (!sub) { err(HELP[cmd]); return 2; }
-    const handlers = { fix, shield, ops, models, agents, comply, email };
+    const handlers = { fix, shield, ops, models, agents, comply, email, card, lof };
     const rc = await handlers[cmd](sub, ctx);
     if (rc === undefined) { err(`lj ${cmd}: unknown command "${sub}"\n\n${HELP[cmd]}`); return 2; }
     return rc;
@@ -492,6 +512,90 @@ async function comply(sub, ctx) {
     }
     default: return undefined;
   }
+}
+
+// ------------------------------------------------------------------------------------------------ card
+async function card(sub, ctx) {
+  const { c, flags } = ctx;
+  switch (sub) {
+    case "list": {
+      const r = await c.cards.list();
+      ctx.show(r, () => table(results(r), [["ID", "id"], ["LABEL", "label"], ["CARD", (x) => x.number_masked || `LJ ....${x.last4 || ""}`], ["EXP", "exp"], ["STATUS", "status"],
+        ["BALANCE", (x) => `${x.balance} ${x.currency || ""}`.trim()], ["MONTHLY", (x) => `${x.monthly_spent} / ${x.monthly_limit || "no limit"}`]])); return 0;
+    }
+    case "show": {
+      const r = await c.cards.get(need(ctx, 1, "lj card show <id>"));
+      ctx.show(r, () => kv(["id", "label", "holder_name", "number_masked", "exp", "status", "balance", "currency", "per_charge_limit", "monthly_limit", "monthly_spent",
+        "allowed_categories", "low_balance_alert", "autopay", "is_owner"].filter((k) => k in r).map((k) => [k, Array.isArray(r[k]) ? r[k].join(", ") : r[k]]))); return 0;
+    }
+    case "transactions": {
+      const r = await c.cards.transactions(need(ctx, 1, "lj card transactions <id> [--limit N]"), flags.limit, flags.offset);
+      ctx.show(r, () => table(results(r), [["ID", "id"], ["WHEN", "created_at"], ["KIND", "kind"], ["AMOUNT", "amount"], ["BALANCE", "balance_after"], ["DESCRIPTION", "description"]])); return 0;
+    }
+    default: return undefined;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ lof
+async function lof(sub, ctx) {
+  const { c, flags } = ctx;
+  const scanner = require("../lof-scan.cjs");
+  switch (sub) {
+    case "scan": {
+      const dir = ctx.args[0] || ".";
+      let declared;
+      if (flags.declare) { try { declared = scanner.readDeclared(flags.declare); } catch (e) { throw new Usage(e.message); } }
+      let manifest;
+      try { manifest = scanner.scan(dir, { audit: !flags["no-audit"], declared }); } catch (e) { throw new Usage(e.message); }
+      if (!flags.send) {
+        ctx.show(manifest, () => lofSummary(manifest));
+        return 0;
+      }
+      const run = await c.lof.posture(manifest);
+      ctx.show(run, () => lofPostureText(run));
+      return 0;
+    }
+    case "kobo-plan": {
+      const dialect = flags.dialect === undefined ? "postgres" : String(flags.dialect).toLowerCase();
+      if (!["postgres", "mysql"].includes(dialect)) throw new Usage("--dialect must be postgres or mysql");
+      let plan;
+      try { plan = scanner.koboPlan(ctx.args[0] || ".", { dialect }); } catch (e) { throw new Usage(e.message); }
+      ctx.show(plan, () => scanner.renderKoboPlan(plan));
+      return 0;
+    }
+    case "posture": { const r = await c.lof.latestPosture(); ctx.show(r, () => lofPostureText(r)); return 0; }
+    case "overview": {
+      const r = await c.lof.overview();
+      ctx.show(r, () => `${kv([["decisions 24h", r.decisions_24h], ["decisions 7d", r.decisions_7d], ["posture", r.posture], ["reconciliation", r.recon], ["network", r.network]])}\n\n${table(r.layers || [], [["LAYER", "id"], ["NAME", "name"], ["STATUS", "status"], ["SIGNALS 24H", "signals_24h"]])}`);
+      return 0;
+    }
+    case "status": { const r = await c.lof.status(); ctx.show(r, () => kv(Object.entries(r))); return 0; }
+    default: return undefined;
+  }
+}
+function lofSummary(m) {
+  const f = m.findings;
+  const yn = (v) => (v === true ? "yes" : v === false ? "no" : "unknown");
+  return [
+    `project      ${m.project.name}  (${m.project.languages.join(", ") || "no code found"}${m.project.frameworks.length ? "; " + m.project.frameworks.join(", ") : ""})`,
+    `float money  ${f.money_float_fields.length}${f.money_float_fields.length ? "\n" + table(f.money_float_fields.slice(0, 20), [["FILE", "file"], ["LINE", "line"], ["FIELD", "field"], ["TYPE", "type"]]) : ""}`,
+    `passwords    ${f.password_hashing.join(", ") || "no hashing library found"}`,
+    `pins         ${f.pin_hashing.join(", ") || "none found"}`,
+    `weak hashes  ${f.weak_hashes.join(", ") || "none"}`,
+    `secrets      ${f.secrets_in_repo} match(es) (values are never printed)`,
+    `cookies      secure ${yn(f.cookies.secure)}, httponly ${yn(f.cookies.httponly)}, samesite ${f.cookies.samesite || "unknown"}`,
+    `cors *       ${yn(f.cors_wildcard)}   rate limit ${yn(f.rate_limiting)}   idempotency ${yn(f.idempotency_keys)}   ledger ${yn(f.double_entry_ledger)}`,
+    `mfa          ${yn(f.mfa)}   webhook sig ${yn(f.webhook_signature_verify)}   audit log ${yn(f.audit_log)}   field encryption ${yn(f.field_encryption)}`,
+    `hsts ${yn(f.hsts)}   csp ${yn(f.csp)}   tls min ${f.tls_min || "unknown"}   debug on ${yn(f.debug_enabled)}   logs pii ${yn(f.logs_pii)}   sql concat ${f.sql_string_concat}`,
+    `dependencies ${f.dependency_vulns ? `${f.dependency_vulns.critical} critical, ${f.dependency_vulns.high} high` : "not checked (no package-lock.json, offline, or --no-audit)"}`,
+    "", "Nothing was sent. Run with --send to get your posture score, or --json for the manifest.",
+  ].join("\n");
+}
+function lofPostureText(r, m) {
+  const head = kv([["run", r.run_id], ["score", r.score]]);
+  const fw = table(r.frameworks || [], [["FRAMEWORK", "name"], ["SCORE", "score"], ["RED", "red"], ["AMBER", "amber"], ["GREEN", "green"]]);
+  const bad = (r.results || []).filter((x) => x.status === "red").slice(0, 25);
+  return [head, "", fw, ...(bad.length ? ["", "red", table(bad, [["RULE", "rule_id"], ["SEVERITY", "severity"], ["TITLE", "title"], ["FIX", "remediation"]])] : [])].join("\n");
 }
 
 // ------------------------------------------------------------------------------------------------ email

@@ -158,11 +158,38 @@ export interface EmailApi {
 export function attachment(source: string | Uint8Array, filename?: string, contentType?: string): { filename: string; content: string; content_type?: string };
 export const SEND_REJECTED: string[];
 
+export interface Card {
+  id: number | string; label: string; holder_name?: string; number_masked: string; last4: string; exp: string; design?: string;
+  status: string; balance: string | number; currency: string; is_owner?: boolean; autopay?: boolean;
+  per_charge_limit?: string | number | null; monthly_limit?: string | number | null; monthly_spent?: string | number;
+  allowed_categories?: string[]; low_balance_alert?: string | number | null; members_count?: number; created_at?: string;
+}
+export interface CardTransaction { id: number | string; created_at?: string; kind?: string; amount: string | number; balance_after?: string | number; description?: string; [k: string]: unknown }
+/** An order that needs a team approval before the card is charged (HTTP 202). */
+export class ApprovalPending {
+  constructor(approval?: number | string | null, body?: Json);
+  readonly status: "approval_pending";
+  approval: number | string | null;
+  body: Json;
+}
+export function approvalPending(result: unknown): ApprovalPending | null;
+/** LJ Cards, read only. Needs an API key with scope `cards`. */
+export interface CardsApi {
+  list(): Promise<{ results: Card[] }>;
+  get(id: number | string): Promise<Card>;
+  transactions(id: number | string, limit?: number, offset?: number): Promise<{ results: CardTransaction[] }>;
+  payParams(cardId?: number | string): { pay_with: "ljcard"; ljcard_id?: number | string };
+  /** POST an order to `path` and pay with an LJ Card; resolves to ApprovalPending on HTTP 202. */
+  pay<T = Json>(path: string, body: Json, cardId?: number | string): Promise<T | ApprovalPending>;
+}
+
 export class Client {
   constructor(opts?: ClientOptions | string);
   baseUrl: string;
   org: string | number | null;
-  fix: FixApi; shield: ShieldApi; ops: OpsApi; models: ModelsApi; agents: AgentsApi; comply: ComplyApi; email: EmailApi;
+  fix: FixApi; shield: ShieldApi; ops: OpsApi; models: ModelsApi; agents: AgentsApi; comply: ComplyApi; email: EmailApi; cards: CardsApi;
+  /** LOF (Layers of Fintech), server side only. See "@linearjeph/sdk/lof". */
+  lof: import("./lof").LofApi;
   /** Any route. `path` is relative to /api/v1/ or absolute. Resolves to JSON, text (string), a Buffer or null. */
   request(method: string, path: string, body?: Json, query?: Record<string, string | number | undefined>, headers?: Record<string, string>): Promise<any>;
   whoami(): Promise<{ organization: { id: number; name: string }; scopes: string[]; key: { prefix: string; name: string; expires_at: string | null } }>;

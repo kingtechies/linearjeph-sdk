@@ -1,0 +1,324 @@
+{
+ "version": "lof-vectors/1",
+ "tokenize": [
+  {
+   "kind": "bvn",
+   "value": "22212345678",
+   "normalized": "22212345678",
+   "token": "lofh1_634bec073b6c57cbdf7c8d293fedc93c81b40e82c7d9facc98f52a1ac4319b97"
+  },
+  {
+   "kind": "bvn",
+   "value": " 222-1234-5678 ",
+   "normalized": "22212345678",
+   "token": "lofh1_634bec073b6c57cbdf7c8d293fedc93c81b40e82c7d9facc98f52a1ac4319b97"
+  },
+  {
+   "kind": "nin",
+   "value": "12345678901",
+   "normalized": "12345678901",
+   "token": "lofh1_da38f806646783e8fc2458dac5c76772f90f9b646b03bf79b060635fce9cc102"
+  },
+  {
+   "kind": "phone",
+   "value": "08031234567",
+   "normalized": "2348031234567",
+   "token": "lofh1_477b4ecb93fc8fc69c23d4093e9794391e4bc18d694d5bac47f6b00f8846c936"
+  },
+  {
+   "kind": "phone",
+   "value": "+234 803 123 4567",
+   "normalized": "2348031234567",
+   "token": "lofh1_477b4ecb93fc8fc69c23d4093e9794391e4bc18d694d5bac47f6b00f8846c936"
+  },
+  {
+   "kind": "phone",
+   "value": "8031234567",
+   "normalized": "2348031234567",
+   "token": "lofh1_477b4ecb93fc8fc69c23d4093e9794391e4bc18d694d5bac47f6b00f8846c936"
+  },
+  {
+   "kind": "email",
+   "value": " John.Doe+promo@GoogleMail.com ",
+   "normalized": "johndoe@gmail.com",
+   "token": "lofh1_58776c2ba3392559c044dda11733fc6f79a7bef7e5b3564e623d4b6107f3b63d"
+  },
+  {
+   "kind": "email",
+   "value": "Ada@Example.ng",
+   "normalized": "ada@example.ng",
+   "token": "lofh1_fcfd39c0dca8fdbaece2a650dec37f54754a8d609fec3a70d36643a794d35daf"
+  },
+  {
+   "kind": "account",
+   "value": "058:0123456789",
+   "normalized": "000058:0123456789",
+   "token": "lofh1_5a45a92791f933f5fc179a2f7d134fcfbd3bc1981c639803aeacc6b7b497b9af"
+  },
+  {
+   "kind": "account",
+   "value": "000058/0123456789",
+   "normalized": "000058:0123456789",
+   "token": "lofh1_5a45a92791f933f5fc179a2f7d134fcfbd3bc1981c639803aeacc6b7b497b9af"
+  },
+  {
+   "kind": "device",
+   "value": "a1b2c3-device",
+   "normalized": "a1b2c3-device",
+   "token": "lofh1_b201480ddf856e18efcb5feaabb627380effd54cd266b8644d2c933989627fe7"
+  },
+  {
+   "kind": "ip",
+   "value": "2001:DB8:0:0:0:0:0:1",
+   "normalized": "2001:db8::1",
+   "token": "lofh1_509b2590d495e5916a5f62669277b7389c0857a68ad3e7858c24c0dc015080c8"
+  },
+  {
+   "kind": "ip",
+   "value": "102.89.33.7",
+   "normalized": "102.89.33.7",
+   "token": "lofh1_c046102f98f61a9b963d61664b11eec45858bbeb6a17433456c040f43d3e158e"
+  }
+ ],
+ "tokenize_invalid": [
+  {
+   "kind": "bvn",
+   "value": "1234"
+  },
+  {
+   "kind": "phone",
+   "value": "12345"
+  },
+  {
+   "kind": "email",
+   "value": "no-at-sign"
+  },
+  {
+   "kind": "account",
+   "value": "058:123"
+  },
+  {
+   "kind": "ip",
+   "value": "999.1.1.1"
+  },
+  {
+   "kind": "device",
+   "value": ""
+  }
+ ],
+ "money_parse": [
+  {
+   "input": "0",
+   "kobo": 0
+  },
+  {
+   "input": "12.3",
+   "kobo": 1230
+  },
+  {
+   "input": "12.30",
+   "kobo": 1230
+  },
+  {
+   "input": "1000000.05",
+   "kobo": 100000005
+  },
+  {
+   "input": "-7.99",
+   "kobo": -799
+  },
+  {
+   "input": "0.01",
+   "kobo": 1
+  },
+  {
+   "input": "9999999999999999.99",
+   "kobo": 999999999999999999
+  }
+ ],
+ "money_parse_invalid": [
+  "12.345",
+  "1e3",
+  "",
+  "abc",
+  "012",
+  "1,000.00",
+  " ",
+  "12.",
+  "NaN"
+ ],
+ "money_format": [
+  {
+   "kobo": 0,
+   "text": "0.00"
+  },
+  {
+   "kobo": 1,
+   "text": "0.01"
+  },
+  {
+   "kobo": 1230,
+   "text": "12.30"
+  },
+  {
+   "kobo": -799,
+   "text": "-7.99"
+  },
+  {
+   "kobo": 100000005,
+   "text": "1000000.05"
+  }
+ ],
+ "allocate": [
+  {
+   "total": 100,
+   "ratios": [
+    1,
+    1,
+    1
+   ],
+   "parts": [
+    34,
+    33,
+    33
+   ]
+  },
+  {
+   "total": 1000,
+   "ratios": [
+    50,
+    30,
+    20
+   ],
+   "parts": [
+    500,
+    300,
+    200
+   ]
+  },
+  {
+   "total": 1,
+   "ratios": [
+    1,
+    1
+   ],
+   "parts": [
+    1,
+    0
+   ]
+  },
+  {
+   "total": 999999,
+   "ratios": [
+    3,
+    7
+   ],
+   "parts": [
+    300000,
+    699999
+   ]
+  }
+ ],
+ "fee_bps": [
+  {
+   "amount_kobo": 10000,
+   "bps": 150,
+   "fee_kobo": 150
+  },
+  {
+   "amount_kobo": 333,
+   "bps": 150,
+   "fee_kobo": 5
+  },
+  {
+   "amount_kobo": 5000000,
+   "bps": 75,
+   "fee_kobo": 37500
+  },
+  {
+   "amount_kobo": 1,
+   "bps": 5000,
+   "fee_kobo": 1
+  }
+ ],
+ "nuban": [
+  {
+   "bank_code": "058",
+   "account": "0123456785",
+   "valid": true
+  },
+  {
+   "bank_code": "058",
+   "account": "0123456786",
+   "valid": false
+  },
+  {
+   "bank_code": "044",
+   "account": "0000000017",
+   "valid": true
+  },
+  {
+   "bank_code": "044",
+   "account": "0000000018",
+   "valid": false
+  },
+  {
+   "bank_code": "100004",
+   "account": "1234567890",
+   "valid": true
+  },
+  {
+   "bank_code": "100004",
+   "account": "1234567891",
+   "valid": false
+  },
+  {
+   "bank_code": "011",
+   "account": "3040506075",
+   "valid": true
+  },
+  {
+   "bank_code": "011",
+   "account": "3040506076",
+   "valid": false
+  },
+  {
+   "bank_code": "58",
+   "account": "0123456789",
+   "valid": false
+  }
+ ],
+ "webhook": {
+  "secret": "whsec_test_lof_vectors",
+  "body": "{\"event\":\"assessment.decided\",\"id\":\"asm_1\"}",
+  "timestamp": 1766232000,
+  "header": "t=1766232000,v1=eac380e3c131ca4cd19bb8eaaeea22e9cd3cf151527368a1e17fcfa6934b45d6",
+  "now": 1766232060,
+  "tolerance_s": 300,
+  "valid": true,
+  "tampered_body": "{\"event\":\"assessment.decided\",\"id\":\"asm_2\"}",
+  "expired_now": 1766232301
+ },
+ "mask": [
+  {
+   "kind": "bvn",
+   "value": "22212345678",
+   "masked": "222*****678"
+  },
+  {
+   "kind": "phone",
+   "value": "08031234567",
+   "masked": "+234803****567"
+  },
+  {
+   "kind": "email",
+   "value": "ada@example.ng",
+   "masked": "a***@example.ng"
+  },
+  {
+   "kind": "account",
+   "value": "058:0123456789",
+   "masked": "012****789"
+  }
+ ]
+}

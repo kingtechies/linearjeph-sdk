@@ -83,7 +83,7 @@ $ref = new LJ();
 eq('env key accepted', $ref instanceof LJ, true);
 putenv('LJ_API_KEY');
 putenv('LJ_BASE_URL');
-eq('version', LJ::VERSION, '1.4.0');
+eq('version', LJ::VERSION, '1.6.0');
 check('Linearjeph prefix also autoloads', class_exists('Linearjeph\Products\ApiError'));
 
 // headers + whoami
@@ -93,7 +93,7 @@ $who = $mk()->whoami();
 $r = $reqs()[0];
 eq('whoami name', $who['organization']['name'], 'Acme');
 eq('bearer header', $r['authorization'], "Bearer $fakeKey");
-eq('user agent', $r['user_agent'], 'linearjeph-php/1.4.0');
+eq('user agent', $r['user_agent'], 'linearjeph-php/1.6.0');
 
 // errors
 $reset();
@@ -321,6 +321,49 @@ try {
     $threw = true;
 }
 check('missing attachment file throws', $threw);
+
+// cards
+$reset();
+$cardRow = ['id' => 7, 'last4' => '6610', 'balance' => '42.00', 'currency' => 'USD'];
+$script([
+    'GET /api/v1/cards' => [[200, [$cardRow]], [200, ['results' => [$cardRow]]]],
+    'GET /api/v1/cards/7' => [[200, $cardRow]],
+    'GET /api/v1/cards/7/transactions' => [[200, ['results' => [['id' => 1]]]]],
+    'POST /api/v1/x/order' => [[201, ['id' => 9, 'status' => 'paid']]],
+    'POST /api/v1/x/approve' => [[202, ['status' => 'approval_pending', 'approval' => 31]]],
+]);
+$cd = $mk();
+eq('cards list bare list wrapped', $cd->cards->list(), ['results' => [$cardRow]]);
+eq('cards list results kept', $cd->cards->list()['results'][0]['id'], 7);
+eq('cards get', $cd->cards->get(7)['last4'], '6610');
+eq('cards transactions', $cd->cards->transactions(7, 5, 10)['results'][0]['id'], 1);
+$all = $reqs();
+eq('cards auth header', $all[0]['authorization'], 'Bearer ' . $fakeKey);
+eq('cards transactions uri', $all[3]['uri'], '/api/v1/cards/7/transactions?limit=5&offset=10');
+$threw = false;
+try {
+    $cd->cards->get('../x');
+} catch (\InvalidArgumentException) {
+    $threw = true;
+}
+check('cards bad id throws', $threw);
+check('cards has no write methods', !method_exists($cd->cards, 'create') && !method_exists($cd->cards, 'fund') && !method_exists($cd->cards, 'reveal') && !method_exists($cd->cards, 'close'));
+$paid = $cd->cards->pay('/api/v1/x/order', ['sku' => 's'], 7);
+eq('pay answer', $paid, ['id' => 9, 'status' => 'paid']);
+$last = array_slice($reqs(), -1)[0];
+eq('pay body', $last['body'], ['sku' => 's', 'pay_with' => 'ljcard', 'ljcard_id' => 7]);
+$pend = $cd->cards->pay('/api/v1/x/approve', [], 7);
+check('pay 202 is ApprovalPending', $pend instanceof \LinearJeph\Products\ApprovalPending && $pend->approval === 31);
+$reset();
+$script(['GET /api/v1/cards' => [[403, ['error' => ['code' => 'scope_denied', 'message' => 'Key lacks scope cards.']]]]]);
+try {
+    $mk()->cards->list();
+    check('cards 403 throws', false);
+} catch (ApiError $e) {
+    eq('cards error code', $e->errorCode(), 'scope_denied');
+}
+
+require __DIR__ . '/lof_test.php';
 
 if (!empty($standalone)) {
     echo "\n$passed passed, $failed failed\n";

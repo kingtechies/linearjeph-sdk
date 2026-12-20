@@ -21,8 +21,9 @@ import urllib.parse
 import urllib.request
 
 from .client import SDK_VERSION
+from .lof.client import LofApi
 
-__all__ = ["Client", "ApiError", "SEVERITIES", "severity_rank", "FINAL_JOB", "SETTLED_JOB"]
+__all__ = ["Client", "ApiError", "ApprovalPending", "approval_pending", "SEVERITIES", "severity_rank", "FINAL_JOB", "SETTLED_JOB"]
 
 DEFAULT_BASE_URL = "https://linearjeph.cc"
 API_PREFIX = "/api/v1/"
@@ -58,6 +59,34 @@ def severity_rank(name):
         return -1
 
 
+class ApprovalPending(object):
+    """An order that needs a team approval before the LJ Card is charged (HTTP 202 ``{"status": "approval_pending"}``).
+
+    ``approval`` is the approval request id; the order completes (or is declined) when an owner decides it in the dashboard.
+    """
+
+    status = "approval_pending"
+
+    def __init__(self, approval, body=None):
+        self.approval = approval
+        self.body = body or {}
+
+    def __repr__(self):
+        return "ApprovalPending(approval=%r)" % (self.approval,)
+
+    def __bool__(self):
+        return True
+
+
+def approval_pending(result):
+    """Return an ``ApprovalPending`` when an order response says it awaits approval, else None."""
+    if isinstance(result, ApprovalPending):
+        return result
+    if isinstance(result, dict) and result.get("status") == "approval_pending":
+        return ApprovalPending(result.get("approval"), result)
+    return None
+
+
 def _qs(**kw):
     return {k: v for k, v in kw.items() if v is not None}
 
@@ -86,6 +115,8 @@ class Client(object):
         self.agents = _Agents(self)
         self.comply = _Comply(self)
         self.email = _Email(self)
+        self.cards = _Cards(self)
+        self.lof = LofApi(self)
 
     def __repr__(self):
         return "Client(base_url=%r, org=%r)" % (self.base_url, self.org)
@@ -107,8 +138,9 @@ class Client(object):
             path += ("&" if "?" in path else "?") + urllib.parse.urlencode(q)
         return self.base_url + path
 
-    def _send(self, method, path, body=None, query=None, headers=None):
-        """Return (status, headers, raw bytes). Raises ApiError for non-2xx responses."""
+    def _send(self, method, path, body=None, query=None, headers=None, retry=False):
+        """Return (status, headers, raw bytes). Raises ApiError for non-2xx responses. ``retry=True`` also retries a
+        write on 429 and 5xx (only for calls that carry an Idempotency-Key, so a repeat can never act twice)."""
         method = method.upper()
         url = self._url(path, query)
         extra = headers or {}
@@ -120,7 +152,7 @@ class Client(object):
             data = json.dumps(body).encode("utf-8")
             headers["Content-Type"] = "application/json"
         headers.update({k: str(v) for k, v in extra.items() if v})
-        tries = self.retries if method == "GET" else 1
+        tries = self.retries if (method == "GET" or retry) else 1
         attempt = 0
         while True:
             attempt += 1
@@ -146,10 +178,10 @@ class Client(object):
         except (TypeError, ValueError):
             return self.backoff * (2 ** (attempt - 1))
 
-    def request(self, method, path, body=None, query=None, headers=None):
+    def request(self, method, path, body=None, query=None, headers=None, retry=False):
         """Call any endpoint. ``path`` is relative to /api/v1/ ("fixops/jobs") or absolute ("/api/v1/fixops/jobs").
         Returns decoded JSON, None for an empty body, or the text for a non-JSON body."""
-        status, rheaders, raw = self._send(method, path, body, query, headers)
+        status, rheaders, raw = self._send(method, path, body, query, headers, retry)
         if not raw:
             return None
         text = raw.decode("utf-8", "replace")
@@ -645,3 +677,50 @@ class _EmailMessages(_NS):
 
     def get(self, message_id):
         return self._get("email/messages/%s" % _slug(message_id))
+
+
+class _Cards(_NS):
+    """LJ Cards, read only (apps/api-core/cards). Needs an API key with scope ``cards``.
+
+        for card in lj.cards.list()["results"]:
+            print(card["number_masked"], card["balance"], card["currency"])
+
+    Creating, funding, closing, revealing and sharing cards is dashboard-only and is deliberately not available here.
+    """
+
+    def list(self):
+        """Cards your organization can spend from. The API may answer a list or ``{"results": [...]}``; this always
+        returns ``{"results": [...]}``."""
+        data = self._get("cards")
+        return {"results": data} if isinstance(data, list) else data
+
+    def get(self, card_id):
+        """One card: masked number, last4, exp, status, balance, currency, limits, monthly_spent, allowed_categories."""
+        return self._get("cards/%s" % _slug(card_id))
+
+    def transactions(self, card_id, limit=None, offset=None):
+        return self._get("cards/%s/transactions" % _slug(card_id), limit=limit, offset=offset)
+
+    def pay_params(self, card_id=None):
+        """The two fields that make an order pay from an LJ Card: ``{"pay_with": "ljcard", "ljcard_id": id}``."""
+        out = {"pay_with": "ljcard"}
+        if card_id is not None:
+            out["ljcard_id"] = card_id
+        return out
+
+    def pay(self, path, body, card_id=None):
+        """POST an order to ``path`` and pay with an LJ Card (``pay_with_card``). Returns the decoded response, or an
+        ``ApprovalPending`` when the order needs a team approval first (HTTP 202)."""
+        merged = dict(body or {})
+        merged.update(self.pay_params(card_id))
+        status, _h, raw = self._c._send("POST", path, merged)
+        data = None
+        if raw:
+            try:
+                data = json.loads(raw.decode("utf-8", "replace"))
+            except ValueError:
+                data = None
+        pending = approval_pending(data)
+        if pending is None and status == 202:
+            pending = ApprovalPending(data.get("approval") if isinstance(data, dict) else None, data if isinstance(data, dict) else None)
+        return pending or data

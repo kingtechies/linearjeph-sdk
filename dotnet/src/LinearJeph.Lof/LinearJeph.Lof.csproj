@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>LinearJeph.Lof</PackageId>
+    <Description>LOF (Layers of Fintech) SDK for .NET 8: identifier tokens, integer-kobo money, NUBAN, crypto, JWT and session helpers, policy bundle evaluator, API client. BCL only.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup><None Include="../../README.md" Pack="true" PackagePath="/" /></ItemGroup>
+</Project>

@@ -1,10 +1,10 @@
 "use strict";
 /**
- * LINEARJEPH product API client: Fix, Shield, Ops, Models, Agents, Comply and Email.
+ * LINEARJEPH product API client: Fix, Shield, Ops, Models, Agents, Comply, Email and LJ Cards.
  * Zero dependencies (global fetch, Node >= 18). Authenticates with an API key (ljk_...) created in the dashboard.
  * Every method maps to one route in apps/api-core (see docs/product-sdk-contract.md); see ROUTES at the bottom.
  */
-const SDK_VERSION = "1.4.0";
+const SDK_VERSION = "1.5.0";
 const DEFAULT_BASE_URL = "https://linearjeph.cc";
 
 const SEVERITIES = ["info", "low", "medium", "high", "critical"];
@@ -47,14 +47,18 @@ class Client {
     this._fetch = o.fetch || null;
     Object.defineProperty(this, "apiKey", { enumerable: false, writable: true, value: this.apiKey });  // never serialised or logged
     this.fix = fixApi(this); this.shield = shieldApi(this); this.ops = opsApi(this);
-    this.models = modelsApi(this); this.agents = agentsApi(this); this.comply = complyApi(this); this.email = emailApi(this);
+    this.models = modelsApi(this); this.agents = agentsApi(this); this.comply = complyApi(this); this.email = emailApi(this); this.cards = cardsApi(this);
+    this.lof = require("./lof.cjs").api(this);
   }
 
   /**
    * Call any route. `path` is relative to /api/v1/ ("fixops/jobs") or absolute ("/api/v1/fixops/jobs").
    * Resolves to parsed JSON, a string (text), a Buffer (other types) or null (204).
    */
-  async request(method, path, body, query, extraHeaders) {
+  async request(method, path, body, query, extraHeaders) { return (await this._exec(method, path, body, query, extraHeaders)).value; }
+
+  /** Like request() but resolves to { status, value } so callers can see 202. */
+  async _exec(method, path, body, query, extraHeaders, opts) {
     method = String(method || "GET").toUpperCase();
     if (!this.apiKey) throw new ApiError(0, "no_key", "No API key. Set LJ_API_KEY or pass apiKey.");
     let p = String(path || "");
@@ -68,7 +72,7 @@ class Client {
     let payload;
     if (body !== undefined && body !== null && method !== "GET" && method !== "HEAD") { payload = JSON.stringify(body); headers["Content-Type"] = "application/json"; }
     const doFetch = this._fetch || fetch;
-    const tries = method === "GET" ? Math.max(1, this.retries) : 1;
+    const tries = method === "GET" || (opts && opts.retry) ? Math.max(1, this.retries) : 1;   // opts.retry: the caller sends an Idempotency-Key
     let last;
     for (let i = 0; i < tries; i++) {
       let res;
@@ -80,7 +84,7 @@ class Client {
         throw last;
       }
       const err = await parse(res);
-      if (res.ok) return err.value;
+      if (res.ok) return { status: res.status, value: err.value };
       last = errorFrom(res.status, err.value);
       if (i + 1 < tries && (res.status === 429 || res.status >= 500)) {
         const ra = Number(res.headers.get("retry-after"));
@@ -382,6 +386,38 @@ function emailApi(c) {
   };
 }
 
+// ------------------------------------------------------------------------------------------------ cards
+/** An order that needs a team approval before the LJ Card is charged (HTTP 202 `{ status: "approval_pending", approval }`). */
+class ApprovalPending {
+  constructor(approval, body) { this.status = "approval_pending"; this.approval = approval === undefined ? null : approval; this.body = body || {}; }
+}
+/** Returns an ApprovalPending when an order response says it awaits approval, else null. */
+function approvalPending(result) {
+  if (result instanceof ApprovalPending) return result;
+  if (result && typeof result === "object" && result.status === "approval_pending") return new ApprovalPending(result.approval, result);
+  return null;
+}
+/** LJ Cards, read only (API key scope `cards`). Creating, funding, closing and revealing cards is dashboard-only. */
+function cardsApi(c) {
+  const g = (p, qy) => c.request("GET", p, undefined, qy);
+  const slug = (v) => { const s = String(v); if (!/^[A-Za-z0-9._-]+$/.test(s)) throw new ApiError(0, "invalid", "card id is not valid"); return s; };
+  return {
+    /** Cards your organization can spend from. Always resolves to `{ results: [...] }`. */
+    list: async () => { const r = await g("cards"); return Array.isArray(r) ? { results: r } : r; },
+    get: async (id) => g(`cards/${slug(id)}`),
+    transactions: async (id, limit, offset) => g(`cards/${slug(id)}/transactions`, { limit, offset }),
+    /** The two fields that make an order pay from an LJ Card. */
+    payParams: (cardId) => (cardId === undefined || cardId === null ? { pay_with: "ljcard" } : { pay_with: "ljcard", ljcard_id: cardId }),
+    /** POST an order to `path` paying with an LJ Card (`payWithCard`). Resolves to the response, or an ApprovalPending on HTTP 202. */
+    pay: async (path, body, cardId) => {
+      const merged = { ...(body || {}), pay_with: "ljcard" };
+      if (cardId !== undefined && cardId !== null) merged.ljcard_id = cardId;
+      const r = await c._exec("POST", path, merged);
+      return approvalPending(r.value) || (r.status === 202 ? new ApprovalPending(r.value && r.value.approval, r.value && typeof r.value === "object" ? r.value : {}) : r.value);
+    },
+  };
+}
+
 const ROUTES = {
   "fix.overview": "GET fixops/overview", "fix.jobs.list": "GET fixops/jobs", "fix.jobs.create": "POST fixops/jobs",
   "fix.jobs.get": "GET fixops/jobs/{id}", "fix.jobs.events": "GET fixops/jobs/{id}/events", "fix.jobs.cancel": "POST fixops/jobs/{id}/cancel",
@@ -417,7 +453,9 @@ const ROUTES = {
   "email.domains.get": "GET email/domains/{id}", "email.domains.verify": "POST email/domains/{id}/verify",
   "email.domains.autoDns": "POST email/domains/{id}/auto-dns", "email.domains.delete": "DELETE email/domains/{id}",
   "email.messages.list": "GET email/messages", "email.messages.get": "GET email/messages/{id}", "email.usage": "GET email/usage",
+  "cards.list": "GET cards", "cards.get": "GET cards/{id}", "cards.transactions": "GET cards/{id}/transactions",
+  ...require("./lof.cjs").ROUTES,
   whoami: "GET apikeys/whoami",
 };
 
-module.exports = { Client, ApiError, SDK_VERSION, DEFAULT_BASE_URL, SEVERITIES, FIX_FINAL, FIX_BAD, SCAN_FINAL, RUN_FINAL, FT_FINAL, BACKUP_FINAL, SEND_REJECTED, gateFindings, attachment, ROUTES };
+module.exports = { Client, ApiError, SDK_VERSION, DEFAULT_BASE_URL, SEVERITIES, FIX_FINAL, FIX_BAD, SCAN_FINAL, RUN_FINAL, FT_FINAL, BACKUP_FINAL, SEND_REJECTED, ApprovalPending, approvalPending, gateFindings, attachment, ROUTES };

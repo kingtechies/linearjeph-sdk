@@ -1,0 +1,6 @@
+model Invoice {
+  id    Int     @id
+  price Float
+  total Decimal
+  @@map("invoices")
+}

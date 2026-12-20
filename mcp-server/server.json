@@ -2,23 +2,23 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.kingtechies/linearjeph",
   "title": "LINEARJEPH",
-  "description": "Run vibe scans and a shield gate, list findings, queue FixOps jobs, send email and check usage.",
+  "description": "Run vibe scans and a shield gate, list findings, queue FixOps jobs, send email, check usage and run LOF fintech risk checks.",
   "websiteUrl": "https://linearjeph.cc/docs/sdk",
   "repository": {
     "url": "https://github.com/kingtechies/linearjeph-sdk",
     "source": "github",
     "subfolder": "mcp-server"
   },
-  "version": "0.1.0",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@linearjeph/mcp-server",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "transport": { "type": "stdio" },
       "environmentVariables": [
-        { "name": "LJ_API_KEY", "description": "LINEARJEPH API key (ljk_...) from Dashboard > API keys, with the scopes you need (shield, fix, email).", "isRequired": true, "isSecret": true },
+        { "name": "LJ_API_KEY", "description": "LINEARJEPH API key (ljk_...) from Dashboard > API keys, with the scopes you need (shield, fix, email, lof).", "isRequired": true, "isSecret": true },
         { "name": "LJ_BASE_URL", "description": "API base URL. Defaults to https://linearjeph.cc.", "isRequired": false, "default": "https://linearjeph.cc" },
         { "name": "LJ_MCP_READ_ONLY", "description": "Set to 1 to hide every tool that changes anything (scans, FixOps jobs, sending email).", "isRequired": false }
       ]

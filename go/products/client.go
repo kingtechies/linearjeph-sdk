@@ -1,4 +1,4 @@
-// Package products is the LINEARJEPH product API client for Go: Fix, Shield, Ops, Models, Agents, Comply and Email.
+// Package products is the LINEARJEPH product API client for Go: Fix, Shield, Ops, Models, Agents, Comply, Email, LJ Cards and LOF.
 // It authenticates with an API key (ljk_...), sends JSON, retries 429 and 5xx on GET with backoff (honouring
 // Retry-After) and returns a typed *ApiError for every non-2xx answer. Standard library only.
 package products
@@ -57,7 +57,7 @@ type Options struct {
 	HTTPClient   *http.Client  // optional custom client
 }
 
-// Client talks to the product API. Use the namespaces: Fix, Shield, Ops, Models, Agents, Comply, Email.
+// Client talks to the product API. Use the namespaces: Fix, Shield, Ops, Models, Agents, Comply, Email, Cards, Lof.
 type Client struct {
 	o      Options
 	base   string
@@ -69,6 +69,8 @@ type Client struct {
 	Agents *Agents
 	Comply *Comply
 	Email  *Email
+	Cards  *Cards
+	Lof    *Lof
 }
 
 // New builds a client. It fails when no API key is available.
@@ -107,6 +109,8 @@ func New(o Options) (*Client, error) {
 	c.Fix, c.Shield, c.Ops = &Fix{c}, &Shield{c}, &Ops{c}
 	c.Models, c.Agents, c.Comply = &Models{c}, &Agents{c}, &Comply{c}
 	c.Email = newEmail(c)
+	c.Cards = &Cards{c}
+	c.Lof = &Lof{c}
 	return c, nil
 }
 
@@ -116,6 +120,12 @@ func (c *Client) do(ctx context.Context, method, path string, body any, q Query)
 
 // doH is do with extra request headers (empty values are skipped).
 func (c *Client) doH(ctx context.Context, method, path string, body any, q Query, extra map[string]string) ([]byte, http.Header, error) {
+	data, hdr, _, err := c.doFull(ctx, method, path, body, q, extra)
+	return data, hdr, err
+}
+
+// doFull is doH that also returns the HTTP status of the successful answer.
+func (c *Client) doFull(ctx context.Context, method, path string, body any, q Query, extra map[string]string) ([]byte, http.Header, int, error) {
 	method = strings.ToUpper(method)
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path
@@ -135,7 +145,7 @@ func (c *Client) doH(ctx context.Context, method, path string, body any, q Query
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, 0, err
 		}
 		payload = b
 	}
@@ -147,7 +157,7 @@ func (c *Client) doH(ctx context.Context, method, path string, body any, q Query
 	for attempt := 0; attempt < tries; attempt++ {
 		if attempt > 0 {
 			if err := sleep(ctx, c.delay(attempt, lastErr)); err != nil {
-				return nil, nil, err
+				return nil, nil, 0, err
 			}
 		}
 		var rd io.Reader
@@ -156,7 +166,7 @@ func (c *Client) doH(ctx context.Context, method, path string, body any, q Query
 		}
 		req, err := http.NewRequestWithContext(ctx, method, full, rd)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, 0, err
 		}
 		req.Header.Set("Authorization", "Bearer "+c.o.APIKey)
 		req.Header.Set("User-Agent", "linearjeph-go/"+linearjeph.Version)
@@ -175,7 +185,7 @@ func (c *Client) doH(ctx context.Context, method, path string, body any, q Query
 			cancel()
 			lastErr = err
 			if ctx.Err() != nil {
-				return nil, nil, ctx.Err()
+				return nil, nil, 0, ctx.Err()
 			}
 			continue
 		}
@@ -187,7 +197,7 @@ func (c *Client) doH(ctx context.Context, method, path string, body any, q Query
 			continue
 		}
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			return data, resp.Header, nil
+			return data, resp.Header, resp.StatusCode, nil
 		}
 		ae := apiError(resp.StatusCode, data)
 		ae.retryAfter = resp.Header.Get("Retry-After")
@@ -195,12 +205,12 @@ func (c *Client) doH(ctx context.Context, method, path string, body any, q Query
 		if resp.StatusCode == 429 || resp.StatusCode >= 500 {
 			continue
 		}
-		return nil, resp.Header, ae.ApiError
+		return nil, resp.Header, resp.StatusCode, ae.ApiError
 	}
 	if ae, ok := lastErr.(*retryErr); ok {
-		return nil, nil, ae.ApiError
+		return nil, nil, 0, ae.ApiError
 	}
-	return nil, nil, lastErr
+	return nil, nil, 0, lastErr
 }
 
 // retryErr carries Retry-After next to the public error.

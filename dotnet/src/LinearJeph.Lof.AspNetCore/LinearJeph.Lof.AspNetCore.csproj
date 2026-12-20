@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>LinearJeph.Lof.AspNetCore</PackageId>
+    <Description>ASP.NET Core middleware and ILogger PII redaction for LinearJeph.Lof.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../LinearJeph.Lof/LinearJeph.Lof.csproj" />
+  </ItemGroup>
+</Project>

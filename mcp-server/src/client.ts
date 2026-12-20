@@ -49,7 +49,7 @@ export class LjClient {
     this.fetchFn = opts.fetch ?? ((u, i) => fetch(u, i));
     this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-    this.userAgent = opts.userAgent ?? "linearjeph-mcp/0.1.0";
+    this.userAgent = opts.userAgent ?? "linearjeph-mcp/0.3.0";
   }
 
   private redact(text: string): string {
@@ -59,7 +59,7 @@ export class LjClient {
   async request(
     method: "GET" | "POST",
     path: string,
-    opts: { body?: unknown; query?: Record<string, string | number | undefined>; headers?: Record<string, string> } = {},
+    opts: { body?: unknown; query?: Record<string, string | number | undefined>; headers?: Record<string, string>; retry?: boolean } = {},
   ): Promise<Json> {
     const url = new URL(`${this.base}/api/v1/${path.replace(/^\/+/, "")}`);
     for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -72,17 +72,31 @@ export class LjClient {
       ...opts.headers,
     };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-    let res: Response;
-    try {
-      res = await this.fetchFn(url.toString(), {
-        method,
-        headers,
-        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
-    } catch (e) {
-      throw new ApiError(0, "network_error", this.redact(`Could not reach ${this.base}: ${(e as Error).message}`));
+    const tries = opts.retry ? 3 : 1;
+    let res: Response | undefined;
+    for (let i = 0; i < tries; i++) {
+      try {
+        res = await this.fetchFn(url.toString(), {
+          method,
+          headers,
+          body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+      } catch (e) {
+        if (i + 1 < tries) {
+          await this.sleep(500 * 2 ** i);
+          continue;
+        }
+        throw new ApiError(0, "network_error", this.redact(`Could not reach ${this.base}: ${(e as Error).message}`));
+      }
+      if (i + 1 < tries && (res.status === 429 || res.status >= 500)) {
+        await res.text().catch(() => "");
+        await this.sleep(500 * 2 ** i);
+        continue;
+      }
+      break;
     }
+    if (!res) throw new ApiError(0, "network_error", "No response.");
     const text = await res.text();
     let data: unknown = {};
     if (text) {
@@ -135,6 +149,20 @@ export class LjClient {
       body,
       headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
     });
+  }
+
+  // LOF (Layers of Fintech). These retry on 429 and 5xx; POSTs carry an Idempotency-Key.
+  lofAssess(body: Json, idempotencyKey: string) {
+    return this.request("POST", "lof/assess", { body, headers: { "Idempotency-Key": idempotencyKey }, retry: true });
+  }
+  lofCheck(body: Json, idempotencyKey: string) {
+    return this.request("POST", "lof/consortium/check", { body, headers: { "Idempotency-Key": idempotencyKey }, retry: true });
+  }
+  lofReport(body: Json, idempotencyKey: string) {
+    return this.request("POST", "lof/consortium/reports", { body, headers: { "Idempotency-Key": idempotencyKey }, retry: true });
+  }
+  lofPosture() {
+    return this.request("GET", "lof/posture", { retry: true });
   }
 
   /** Poll a vibe scan until status is done or failed, or the deadline passes (returns the last seen state). */

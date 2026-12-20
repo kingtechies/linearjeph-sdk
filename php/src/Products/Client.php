@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace LinearJeph\Products;
 
 /**
- * LINEARJEPH product API client: fix, shield, ops, models, agents, comply, email.
+ * LINEARJEPH product API client: fix, shield, ops, models, agents, comply, email, cards, lof.
  *
  *   $lj = new Client();                       // LJ_API_KEY and LJ_BASE_URL from the environment
  *   $job = $lj->fix->wait($lj->fix->createJob(['source_id' => 'gh:acme/app', 'issue' => 'bug'])['id']);
@@ -13,7 +13,7 @@ namespace LinearJeph\Products;
  */
 final class Client
 {
-    public const VERSION = '1.4.0';
+    public const VERSION = '1.6.0';
     public const DEFAULT_BASE_URL = 'https://linearjeph.cc';
 
     public readonly Fix $fix;
@@ -23,9 +23,16 @@ final class Client
     public readonly Agents $agents;
     public readonly Comply $comply;
     public readonly Email $email;
+    public readonly Cards $cards;
+    public readonly \LinearJeph\Lof\Api $lof;
 
     private string $apiKey;
     private string $baseUrl;
+    private int $lastStatus = 0;
+    /** @var array<string,string> */
+    private array $lastHeaders = [];
+    private ?float $timeoutOverride = null;
+    private ?int $retriesOverride = null;
     /** @var callable|null */
     private $transport;
 
@@ -58,6 +65,8 @@ final class Client
         $this->agents = new Agents($this);
         $this->comply = new Comply($this);
         $this->email = new Email($this);
+        $this->cards = new Cards($this);
+        $this->lof = new \LinearJeph\Lof\Api($this);
     }
 
     /**
@@ -83,10 +92,50 @@ final class Client
         return is_array($data) && ($data === [] || !array_is_list($data)) ? $data : ['data' => $data];
     }
 
-    /** Raw GET body, for patches and the compliance export zip. @throws ApiError */
-    public function download(string $path, ?array $query = null): string
+    /** [extra tries, base backoff in ms] used to retry writes that carry an Idempotency-Key. @internal */
+    public function retryPolicy(): array
     {
-        return $this->send('GET', $path, null, $query);
+        return [max(0, $this->retries), $this->backoffMs];
+    }
+
+    /** HTTP status of the last successful answer (so callers can tell 202 from 200). @internal */
+    public function lastStatus(): int
+    {
+        return $this->lastStatus;
+    }
+
+    /** Lower-cased response headers of the last successful answer (ETag, for example). @return array<string,string> @internal */
+    public function lastHeaders(): array
+    {
+        return $this->lastHeaders;
+    }
+
+    /**
+     * Runs $fn with a shorter timeout and a different retry count (used by the request guards: 800 ms, no retries).
+     *
+     * @template T
+     * @param callable():T $fn
+     * @return T
+     * @internal
+     */
+    public function withOptions(float $timeout, int $retries, callable $fn): mixed
+    {
+        $oldT = $this->timeoutOverride;
+        $oldR = $this->retriesOverride;
+        $this->timeoutOverride = $timeout;
+        $this->retriesOverride = max(0, $retries);
+        try {
+            return $fn();
+        } finally {
+            $this->timeoutOverride = $oldT;
+            $this->retriesOverride = $oldR;
+        }
+    }
+
+    /** Raw GET body, for patches and the compliance export zip. @throws ApiError */
+    public function download(string $path, ?array $query = null, ?array $headers = null): string
+    {
+        return $this->send('GET', $path, null, $query, $headers);
     }
 
     /** Organization, scopes and key details of the API key. @return array<string,mixed> */
@@ -152,7 +201,9 @@ final class Client
                 $headers[$name] = (string) $value;
             }
         }
-        $tries = $method === 'GET' ? 1 + max(0, $this->retries) : 1;
+        $retries = $this->retriesOverride ?? $this->retries;
+        $timeout = $this->timeoutOverride ?? $this->timeout;
+        $tries = $method === 'GET' ? 1 + max(0, $retries) : 1;
         $last = null;
         for ($attempt = 0; $attempt < $tries; $attempt++) {
             if ($attempt > 0) {
@@ -164,9 +215,11 @@ final class Client
                 usleep($wait * 1000);
             }
             [$status, $resp, $rh] = $this->transport !== null
-                ? ($this->transport)($method, $url, $headers, $json, $this->timeout)
-                : Transport::send($method, $url, $headers, $json, $this->timeout);
+                ? ($this->transport)($method, $url, $headers, $json, $timeout)
+                : Transport::send($method, $url, $headers, $json, $timeout);
             if ($status >= 200 && $status < 300) {
+                $this->lastStatus = $status;
+                $this->lastHeaders = array_change_key_case($rh, CASE_LOWER);
                 return $resp;
             }
             $last = self::error($status, $resp, (int) ($rh['retry-after'] ?? 0));

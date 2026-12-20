@@ -1,0 +1,3117 @@
+{
+ "schema": "lof.firewall.vectors/1",
+ "about": "Evaluate each case's request against the named bundle with your guard; the result must equal `expect`. Verify every bundle signature with `bundle_key`. See apps/api-core/lofwall/evaluate.py for the order.",
+ "bundle_key": "lofbk_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq",
+ "signature_cases": [
+  {
+   "name": "nested_keys_unicode_and_escapes",
+   "key": "lofbk_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq",
+   "bundle": {
+    "version": 1,
+    "issued_at": 1767610800,
+    "routes": [
+     {
+      "id": 1,
+      "pattern": "/x/*",
+      "methods": [
+       "GET"
+      ],
+      "label": "Débit 日本 é",
+      "rules": {}
+     }
+    ],
+    "z": {
+     "b": [
+      3,
+      2,
+      {
+       "y": null,
+       "x": true
+      }
+     ],
+     "a": false
+    },
+    "text": "quote \" backslash \\ slash / tab \t",
+    "signature": "8df191f456e851a9a12f6f1316beab68f4ad043b55fceb39d48631a19223a292"
+   },
+   "canonical": "{\"issued_at\":1767610800,\"routes\":[{\"id\":1,\"label\":\"Débit 日本 é\",\"methods\":[\"GET\"],\"pattern\":\"/x/*\",\"rules\":{}}],\"text\":\"quote \\\" backslash \\\\ slash / tab \\t\",\"version\":1,\"z\":{\"a\":false,\"b\":[3,2,{\"x\":true,\"y\":null}]}}",
+   "valid": true
+  },
+  {
+   "name": "tampered_body",
+   "key": "lofbk_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq",
+   "bundle": {
+    "version": 1,
+    "issued_at": 1767610800,
+    "routes": [
+     {
+      "id": 1,
+      "pattern": "/y/*",
+      "methods": [
+       "GET"
+      ],
+      "label": "Débit 日本 é",
+      "rules": {}
+     }
+    ],
+    "z": {
+     "b": [
+      3,
+      2,
+      {
+       "y": null,
+       "x": true
+      }
+     ],
+     "a": false
+    },
+    "text": "quote \" backslash \\ slash / tab \t",
+    "signature": "8df191f456e851a9a12f6f1316beab68f4ad043b55fceb39d48631a19223a292"
+   },
+   "canonical": "{\"issued_at\":1767610800,\"routes\":[{\"id\":1,\"label\":\"Débit 日本 é\",\"methods\":[\"GET\"],\"pattern\":\"/y/*\",\"rules\":{}}],\"text\":\"quote \\\" backslash \\\\ slash / tab \\t\",\"version\":1,\"z\":{\"a\":false,\"b\":[3,2,{\"x\":true,\"y\":null}]}}",
+   "valid": false
+  },
+  {
+   "name": "wrong_key",
+   "key": "lofbk_qponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA",
+   "bundle": {
+    "version": 1,
+    "issued_at": 1767610800,
+    "routes": [
+     {
+      "id": 1,
+      "pattern": "/x/*",
+      "methods": [
+       "GET"
+      ],
+      "label": "Débit 日本 é",
+      "rules": {}
+     }
+    ],
+    "z": {
+     "b": [
+      3,
+      2,
+      {
+       "y": null,
+       "x": true
+      }
+     ],
+     "a": false
+    },
+    "text": "quote \" backslash \\ slash / tab \t",
+    "signature": "8df191f456e851a9a12f6f1316beab68f4ad043b55fceb39d48631a19223a292"
+   },
+   "canonical": "{\"issued_at\":1767610800,\"routes\":[{\"id\":1,\"label\":\"Débit 日本 é\",\"methods\":[\"GET\"],\"pattern\":\"/x/*\",\"rules\":{}}],\"text\":\"quote \\\" backslash \\\\ slash / tab \\t\",\"version\":1,\"z\":{\"a\":false,\"b\":[3,2,{\"x\":true,\"y\":null}]}}",
+   "valid": false
+  },
+  {
+   "name": "missing_signature",
+   "key": "lofbk_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq",
+   "bundle": {
+    "version": 2
+   },
+   "canonical": "{\"version\":2}",
+   "valid": false
+  }
+ ],
+ "glob_cases": [
+  {
+   "pattern": "/a/*",
+   "path": "/a/b",
+   "match": true
+  },
+  {
+   "pattern": "/a/*",
+   "path": "/a",
+   "match": false
+  },
+  {
+   "pattern": "/a/*",
+   "path": "/a/b/c",
+   "match": false
+  },
+  {
+   "pattern": "/a/**",
+   "path": "/a",
+   "match": true
+  },
+  {
+   "pattern": "/a/**",
+   "path": "/a/b/c/d",
+   "match": true
+  },
+  {
+   "pattern": "/a/**",
+   "path": "/ab",
+   "match": false
+  },
+  {
+   "pattern": "/**",
+   "path": "/",
+   "match": true
+  },
+  {
+   "pattern": "/**",
+   "path": "/x/y",
+   "match": true
+  },
+  {
+   "pattern": "/",
+   "path": "/",
+   "match": true
+  },
+  {
+   "pattern": "/",
+   "path": "/x",
+   "match": false
+  },
+  {
+   "pattern": "/a/*/c",
+   "path": "/a/b/c",
+   "match": true
+  },
+  {
+   "pattern": "/a/*/c",
+   "path": "/a/b/d",
+   "match": false
+  },
+  {
+   "pattern": "/a/*/c",
+   "path": "/a//b/c",
+   "match": true
+  },
+  {
+   "pattern": "/a/b",
+   "path": "/a/b/",
+   "match": true
+  },
+  {
+   "pattern": "/a/b",
+   "path": "/A/b",
+   "match": true
+  },
+  {
+   "pattern": "/A/*",
+   "path": "/a/B",
+   "match": true
+  },
+  {
+   "pattern": "/a/*",
+   "path": "/a/..",
+   "match": false
+  },
+  {
+   "pattern": "/a/*",
+   "path": "/a/x/..",
+   "match": false
+  },
+  {
+   "pattern": "/a/b",
+   "path": "/a/./b",
+   "match": true
+  },
+  {
+   "pattern": "/*",
+   "path": "/",
+   "match": false
+  },
+  {
+   "pattern": "/*/*",
+   "path": "/a/b",
+   "match": true
+  },
+  {
+   "pattern": "/a/b",
+   "path": "/a/b?x=1",
+   "match": true
+  }
+ ],
+ "bundles": {
+  "main": {
+   "version": 7,
+   "issued_at": 1767610200,
+   "ttl_s": 60,
+   "fail_open": true,
+   "routes": [
+    {
+     "id": 1,
+     "pattern": "/health",
+     "methods": [
+      "GET"
+     ],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {}
+    },
+    {
+     "id": 2,
+     "pattern": "/api/transfers/*",
+     "methods": [
+      "POST"
+     ],
+     "label": "Débit 日本",
+     "mode": "enforce",
+     "money": true,
+     "rules": {
+      "ip_deny": [
+       "198.51.100.0/24",
+       "2001:db8:bad::/48"
+      ],
+      "country_deny": [
+       "KP"
+      ],
+      "asn_deny": [
+       64496
+      ],
+      "block_tor": true,
+      "block_datacenter": true,
+      "rate": {
+       "per_ip": 5,
+       "per_account": 3,
+       "window_s": 60
+      },
+      "max_body_kb": 64,
+      "assess_event": "transfer"
+     }
+    },
+    {
+     "id": 11,
+     "pattern": "/api/transfers/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {}
+    },
+    {
+     "id": 3,
+     "pattern": "/admin/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "ip_allow": [
+       "192.0.2.0/24",
+       "2001:db8:a::/48"
+      ],
+      "country_allow": [
+       "NG",
+       "GH"
+      ]
+     }
+    },
+    {
+     "id": 12,
+     "pattern": "/ops/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "hours": {
+       "tz": "Africa/Lagos",
+       "allow": [
+        [
+         "08:00",
+         "20:00"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": 4,
+     "pattern": "/api/reports/*",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "hours": {
+       "tz": "America/New_York",
+       "allow": [
+        [
+         "09:00",
+         "17:00"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": 5,
+     "pattern": "/night/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "hours": {
+       "tz": "Asia/Tokyo",
+       "allow": [
+        [
+         "22:00",
+         "06:00"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": 6,
+     "pattern": "/api/ai/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "ai_agents": "challenge",
+      "bots": "challenge"
+     }
+    },
+    {
+     "id": 7,
+     "pattern": "/api/public/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "bots": "block"
+     }
+    },
+    {
+     "id": 13,
+     "pattern": "/api/money/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "ai_agents": "block",
+      "bots": "allow_verified"
+     }
+    },
+    {
+     "id": 8,
+     "pattern": "/api/secure/*/pay",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "waf": "block",
+      "require_challenge": true
+     }
+    },
+    {
+     "id": 10,
+     "pattern": "/api/**",
+     "methods": [
+      "GET"
+     ],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "rate": {
+       "per_ip": 100,
+       "window_s": 60
+      }
+     }
+    }
+   ],
+   "bans": [
+    {
+     "id": 101,
+     "kind": "ip",
+     "value": "203.0.113.50",
+     "scope": "app",
+     "action": "block",
+     "expires_at": null
+    },
+    {
+     "id": 102,
+     "kind": "cidr",
+     "value": "203.0.114.0/24",
+     "scope": "app",
+     "action": "challenge",
+     "expires_at": null
+    },
+    {
+     "id": 103,
+     "kind": "country",
+     "value": "RU",
+     "scope": {
+      "routes": [
+       2
+      ]
+     },
+     "action": "block",
+     "expires_at": null
+    },
+    {
+     "id": 104,
+     "kind": "asn",
+     "value": "64500",
+     "scope": "app",
+     "action": "step_up",
+     "expires_at": null
+    },
+    {
+     "id": 105,
+     "kind": "device",
+     "value": "dev-bad-1",
+     "scope": "app",
+     "action": "block",
+     "expires_at": null
+    },
+    {
+     "id": 106,
+     "kind": "account",
+     "value": "acct-frozen",
+     "scope": "app",
+     "action": "block",
+     "expires_at": null
+    },
+    {
+     "id": 107,
+     "kind": "user_agent",
+     "value": "*sqlmap*",
+     "scope": "app",
+     "action": "block",
+     "expires_at": null
+    },
+    {
+     "id": 108,
+     "kind": "ja3",
+     "value": "e7d705a3286e19ea42f587b344ee6865",
+     "scope": "app",
+     "action": "block",
+     "expires_at": null
+    },
+    {
+     "id": 109,
+     "kind": "ja4",
+     "value": "t13d1516h2_8daaf6152771_02713d6af862",
+     "scope": "app",
+     "action": "block",
+     "expires_at": null
+    },
+    {
+     "id": 110,
+     "kind": "ip",
+     "value": "203.0.113.77",
+     "scope": "app",
+     "action": "block",
+     "expires_at": 1767610700
+    },
+    {
+     "id": 111,
+     "kind": "ip",
+     "value": "203.0.113.88",
+     "scope": "app",
+     "action": "review",
+     "expires_at": null
+    },
+    {
+     "id": 112,
+     "kind": "ip",
+     "value": "203.0.113.99",
+     "scope": "app",
+     "action": "block",
+     "expires_at": 1767614400
+    },
+    {
+     "id": 113,
+     "kind": "cidr",
+     "value": "203.0.113.192/26",
+     "scope": "app",
+     "action": "block",
+     "expires_at": null
+    }
+   ],
+   "allow": [
+    {
+     "kind": "ip",
+     "value": "203.0.113.200"
+    },
+    {
+     "kind": "user_agent",
+     "value": "*partner-monitor*"
+    }
+   ],
+   "lockdown": {
+    "maintenance": {
+     "active": false,
+     "allow_ips": [],
+     "allow_paths": []
+    },
+    "money": {
+     "active": false
+    }
+   },
+   "vpatch": {
+    "mode": "off",
+    "rules": []
+   },
+   "ai_agent_uas": [
+    "GPTBot",
+    "ClaudeBot",
+    "PerplexityBot"
+   ],
+   "intel": {
+    "tor_cidrs": [
+     "185.220.101.0/24",
+     "2001:db8:70::/48"
+    ],
+    "datacenter_cidrs_compact": [
+     "34.64.0.0/10",
+     "2600:1f00::/24"
+    ],
+    "indicators": [
+     {
+      "type": "ip",
+      "value": "192.0.2.77",
+      "expires_at": null
+     },
+     {
+      "type": "cidr",
+      "value": "192.0.3.0/24",
+      "expires_at": 1767610900
+     },
+     {
+      "type": "ip",
+      "value": "192.0.2.78",
+      "expires_at": 1767610795
+     }
+    ]
+   },
+   "signature": "89c7ce34d5825a3b972dd39c20e744e06530ae20aeaca7d96f59db77ac48a65c"
+  },
+  "maintenance": {
+   "version": 7,
+   "issued_at": 1767610200,
+   "ttl_s": 60,
+   "fail_open": true,
+   "routes": [
+    {
+     "id": 1,
+     "pattern": "/api/profile/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "assess_event": "login"
+     }
+    }
+   ],
+   "bans": [],
+   "allow": [
+    {
+     "kind": "ip",
+     "value": "203.0.113.7"
+    }
+   ],
+   "lockdown": {
+    "maintenance": {
+     "active": true,
+     "allow_ips": [
+      "192.0.2.0/24"
+     ],
+     "allow_paths": [
+      "/health",
+      "/static/**"
+     ]
+    },
+    "money": {
+     "active": false
+    }
+   },
+   "vpatch": {
+    "mode": "off",
+    "rules": []
+   },
+   "ai_agent_uas": [
+    "GPTBot",
+    "ClaudeBot",
+    "PerplexityBot"
+   ],
+   "intel": {
+    "tor_cidrs": [],
+    "datacenter_cidrs_compact": [],
+    "indicators": []
+   },
+   "signature": "d658f9b0a9185d264eef67260fe6ed52231d92144a5d31da74b8e9bb2e41119f"
+  },
+  "money_lock": {
+   "version": 7,
+   "issued_at": 1767610200,
+   "ttl_s": 60,
+   "fail_open": true,
+   "routes": [
+    {
+     "id": 1,
+     "pattern": "/api/transfers/*",
+     "methods": [
+      "POST"
+     ],
+     "label": "",
+     "mode": "enforce",
+     "money": true,
+     "rules": {
+      "assess_event": "transfer"
+     }
+    },
+    {
+     "id": 2,
+     "pattern": "/api/profile/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {}
+    }
+   ],
+   "bans": [],
+   "allow": [
+    {
+     "kind": "ip",
+     "value": "203.0.113.7"
+    }
+   ],
+   "lockdown": {
+    "maintenance": {
+     "active": false,
+     "allow_ips": [],
+     "allow_paths": []
+    },
+    "money": {
+     "active": true
+    }
+   },
+   "vpatch": {
+    "mode": "off",
+    "rules": []
+   },
+   "ai_agent_uas": [
+    "GPTBot",
+    "ClaudeBot",
+    "PerplexityBot"
+   ],
+   "intel": {
+    "tor_cidrs": [],
+    "datacenter_cidrs_compact": [],
+    "indicators": []
+   },
+   "signature": "03825c49339a6638662cbc15defc9c388b3faea3609bb4f6605d7f7bcaefeba9"
+  },
+  "vpatch_report": {
+   "version": 7,
+   "issued_at": 1767610200,
+   "ttl_s": 60,
+   "fail_open": true,
+   "routes": [
+    {
+     "id": 1,
+     "pattern": "/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {}
+    }
+   ],
+   "bans": [],
+   "allow": [],
+   "lockdown": {
+    "maintenance": {
+     "active": false,
+     "allow_ips": [],
+     "allow_paths": []
+    },
+    "money": {
+     "active": false
+    }
+   },
+   "vpatch": {
+    "mode": "report",
+    "rules": [
+     {
+      "id": "CVE-2022-22947",
+      "path": "/actuator/gateway/**",
+      "methods": []
+     },
+     {
+      "id": "CVE-TEST-POST",
+      "path": "/debug/*",
+      "methods": [
+       "POST"
+      ]
+     }
+    ]
+   },
+   "ai_agent_uas": [
+    "GPTBot",
+    "ClaudeBot",
+    "PerplexityBot"
+   ],
+   "intel": {
+    "tor_cidrs": [],
+    "datacenter_cidrs_compact": [],
+    "indicators": []
+   },
+   "signature": "52d1a178325a1e3a208a5ad062c9eceaf499236174532f0e0f342a03aa06b000"
+  },
+  "vpatch_block": {
+   "version": 7,
+   "issued_at": 1767610200,
+   "ttl_s": 60,
+   "fail_open": true,
+   "routes": [
+    {
+     "id": 1,
+     "pattern": "/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {}
+    }
+   ],
+   "bans": [],
+   "allow": [],
+   "lockdown": {
+    "maintenance": {
+     "active": false,
+     "allow_ips": [],
+     "allow_paths": []
+    },
+    "money": {
+     "active": false
+    }
+   },
+   "vpatch": {
+    "mode": "block",
+    "rules": [
+     {
+      "id": "CVE-2022-22947",
+      "path": "/actuator/gateway/**",
+      "methods": []
+     },
+     {
+      "id": "CVE-TEST-POST",
+      "path": "/debug/*",
+      "methods": [
+       "POST"
+      ]
+     }
+    ]
+   },
+   "ai_agent_uas": [
+    "GPTBot",
+    "ClaudeBot",
+    "PerplexityBot"
+   ],
+   "intel": {
+    "tor_cidrs": [],
+    "datacenter_cidrs_compact": [],
+    "indicators": []
+   },
+   "signature": "0249e8427dc870bc85233bc3db069f888fe56c784581ec707e5878773af4e4e6"
+  },
+  "vpatch_off": {
+   "version": 7,
+   "issued_at": 1767610200,
+   "ttl_s": 60,
+   "fail_open": true,
+   "routes": [
+    {
+     "id": 1,
+     "pattern": "/**",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {}
+    }
+   ],
+   "bans": [],
+   "allow": [],
+   "lockdown": {
+    "maintenance": {
+     "active": false,
+     "allow_ips": [],
+     "allow_paths": []
+    },
+    "money": {
+     "active": false
+    }
+   },
+   "vpatch": {
+    "mode": "off",
+    "rules": []
+   },
+   "ai_agent_uas": [
+    "GPTBot",
+    "ClaudeBot",
+    "PerplexityBot"
+   ],
+   "intel": {
+    "tor_cidrs": [],
+    "datacenter_cidrs_compact": [],
+    "indicators": []
+   },
+   "signature": "e0b693dae16331e55a6ee2180c772f9815b8e757118630ef56dd1d94df8f0fc0"
+  },
+  "staged": {
+   "version": 7,
+   "issued_at": 1767610200,
+   "ttl_s": 60,
+   "fail_open": true,
+   "routes": [
+    {
+     "id": 1,
+     "pattern": "/api/staged/*",
+     "methods": [],
+     "label": "",
+     "mode": "report",
+     "money": false,
+     "rules": {
+      "country_deny": [
+       "KP"
+      ],
+      "rate": {
+       "per_ip": 2,
+       "window_s": 60
+      }
+     }
+    },
+    {
+     "id": 2,
+     "pattern": "/api/waf/*",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "waf": "report",
+      "require_challenge": true
+     }
+    },
+    {
+     "id": 3,
+     "pattern": "/api/enforced/*",
+     "methods": [],
+     "label": "",
+     "mode": "enforce",
+     "money": false,
+     "rules": {
+      "country_deny": [
+       "KP"
+      ]
+     }
+    }
+   ],
+   "bans": [],
+   "allow": [],
+   "lockdown": {
+    "maintenance": {
+     "active": false,
+     "allow_ips": [],
+     "allow_paths": []
+    },
+    "money": {
+     "active": false
+    }
+   },
+   "vpatch": {
+    "mode": "off",
+    "rules": []
+   },
+   "ai_agent_uas": [
+    "GPTBot",
+    "ClaudeBot",
+    "PerplexityBot"
+   ],
+   "intel": {
+    "tor_cidrs": [],
+    "datacenter_cidrs_compact": [],
+    "indicators": []
+   },
+   "signature": "8124edafedf8067b7f6599e63bc49d9558c7a005e323116429bb3de7c1a708fe"
+  }
+ },
+ "cases": [
+  {
+   "name": "health_ok",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "no_route",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/nothing/here",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": null,
+    "reason": "no_route"
+   }
+  },
+  {
+   "name": "star_is_one_segment",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1/extra",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:11",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "double_star_matches_zero_segments",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/api/transfers",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:11",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "first_match_wins",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "KP",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.country_deny",
+    "reason": "country_deny"
+   }
+  },
+  {
+   "name": "method_filter_skips_route",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/api/transfers/9",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:11",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "transfer_ok_requests_assess",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "trailing_slash_ignored",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/9/",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "dot_segments_resolved",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/x/../transfers/./9",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "paths_are_case_insensitive",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/API/Transfers/9",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "middle_star_needs_challenge",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/secure/abc/pay",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "challenge",
+    "rule": "route:8.require_challenge",
+    "reason": "challenge_required"
+   }
+  },
+  {
+   "name": "challenge_passed_allows",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/secure/abc/pay",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "challenge_passed": true
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:8",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "waf_block_beats_challenge",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/secure/abc/pay",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "waf_hit": "942100"
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:8.waf",
+    "reason": "waf_block"
+   }
+  },
+  {
+   "name": "country_deny_is_case_insensitive",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "kp",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.country_deny",
+    "reason": "country_deny"
+   }
+  },
+  {
+   "name": "asn_deny",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 64496,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.asn_deny",
+    "reason": "asn_deny"
+   }
+  },
+  {
+   "name": "ip_deny_v4_cidr",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "198.51.100.77",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.ip_deny",
+    "reason": "ip_deny"
+   }
+  },
+  {
+   "name": "ip_deny_v6_cidr",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "2001:db8:bad:1::5",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.ip_deny",
+    "reason": "ip_deny"
+   }
+  },
+  {
+   "name": "ip_v4_mapped_v6_counts_as_v4",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "::ffff:198.51.100.77",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.ip_deny",
+    "reason": "ip_deny"
+   }
+  },
+  {
+   "name": "ip_deny_is_checked_before_country",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "198.51.100.1",
+    "country": "KP",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.ip_deny",
+    "reason": "ip_deny"
+   }
+  },
+  {
+   "name": "ip_allow_and_country_not_allowed",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/admin/users",
+    "ip": "192.0.2.10",
+    "country": "US",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:3.country_allow",
+    "reason": "country_not_allowed"
+   }
+  },
+  {
+   "name": "ip_allow_v4_country_allowed",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/admin/users",
+    "ip": "192.0.2.10",
+    "country": "GH",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:3",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "ip_allow_v6_ok",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/admin/users",
+    "ip": "2001:db8:a::1",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:3",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "ip_not_in_allow_list",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/admin/users",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:3.ip_allow",
+    "reason": "ip_not_allowed"
+   }
+  },
+  {
+   "name": "unknown_country_fails_allow_list",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/admin/users",
+    "ip": "192.0.2.10",
+    "country": "",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:3.country_allow",
+    "reason": "country_not_allowed"
+   }
+  },
+  {
+   "name": "tor_v4",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "185.220.101.4",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.block_tor",
+    "reason": "tor"
+   }
+  },
+  {
+   "name": "tor_v6",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "2001:db8:70::9",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.block_tor",
+    "reason": "tor"
+   }
+  },
+  {
+   "name": "datacenter_v4",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "34.100.1.1",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.block_datacenter",
+    "reason": "datacenter"
+   }
+  },
+  {
+   "name": "datacenter_v6",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "2600:1f18::1",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.block_datacenter",
+    "reason": "datacenter"
+   }
+  },
+  {
+   "name": "outside_datacenter_range",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "34.200.1.1",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "ai_agent_by_user_agent_blocked",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/money/send",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0 (compatible; gptbot/1.1)",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:13.ai_agents",
+    "reason": "ai_agent_block"
+   }
+  },
+  {
+   "name": "ai_agent_by_verdict_blocked",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/money/send",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "ai_agent"
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:13.ai_agents",
+    "reason": "ai_agent_block"
+   }
+  },
+  {
+   "name": "explicit_human_verdict_beats_user_agent",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/money/send",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "GPTBot/1.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "human"
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:13",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "bot_blocked_when_only_verified_allowed",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/money/send",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "bot"
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:13.bots",
+    "reason": "bot_block"
+   }
+  },
+  {
+   "name": "suspicious_challenged_when_only_verified_allowed",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/money/send",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "suspicious"
+   },
+   "expect": {
+    "decision": "challenge",
+    "rule": "route:13.bots",
+    "reason": "bot_challenge"
+   }
+  },
+  {
+   "name": "verified_bot_allowed",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/money/send",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "verified_bot"
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:13",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "ai_agent_challenge_policy",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/ai/chat",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "ai_agent"
+   },
+   "expect": {
+    "decision": "challenge",
+    "rule": "route:6.ai_agents",
+    "reason": "ai_agent_challenge"
+   }
+  },
+  {
+   "name": "bot_challenge_policy",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/ai/chat",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "bot"
+   },
+   "expect": {
+    "decision": "challenge",
+    "rule": "route:6.bots",
+    "reason": "bot_challenge"
+   }
+  },
+  {
+   "name": "verified_bot_passes_challenge_policy",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/ai/chat",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "verified_bot"
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:6",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "bots_block_also_blocks_verified",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/public/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "verified_bot"
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:7.bots",
+    "reason": "bot_block"
+   }
+  },
+  {
+   "name": "bots_rule_ignores_ai_agent_verdict",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/public/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "bot_verdict": "ai_agent"
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:7",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "rate_ip_at_limit_is_allowed",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "rate_ip_count": 5
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "rate_ip_exceeded",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "rate_ip_count": 6
+   },
+   "expect": {
+    "decision": "rate_limited",
+    "rule": "route:2.rate",
+    "reason": "rate_ip"
+   }
+  },
+  {
+   "name": "rate_account_exceeded",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "rate_ip_count": 1,
+    "rate_account_count": 4
+   },
+   "expect": {
+    "decision": "rate_limited",
+    "rule": "route:2.rate",
+    "reason": "rate_account"
+   }
+  },
+  {
+   "name": "rate_account_ignored_without_account",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "rate_account_count": 99
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "body_at_limit_ok",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 64,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "body_too_large",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 65,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:2.max_body_kb",
+    "reason": "body_too_large"
+   }
+  },
+  {
+   "name": "body_unknown_is_ignored",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": null,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "hours_lagos_before_open",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/ops/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767596340
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:12.hours",
+    "reason": "outside_hours"
+   }
+  },
+  {
+   "name": "hours_lagos_at_open",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/ops/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767596400
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:12",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "hours_lagos_last_minute",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/ops/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767639540
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:12",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "hours_lagos_at_close",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/ops/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767639600
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:12.hours",
+    "reason": "outside_hours"
+   }
+  },
+  {
+   "name": "hours_new_york_before_open",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/api/reports/q1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767621540
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:4.hours",
+    "reason": "outside_hours"
+   }
+  },
+  {
+   "name": "hours_new_york_open",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/api/reports/q1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767621600
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:4",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "hours_new_york_last_minute",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/api/reports/q1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767650340
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:4",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "hours_new_york_closed",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/api/reports/q1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767650400
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:4.hours",
+    "reason": "outside_hours"
+   }
+  },
+  {
+   "name": "hours_tokyo_wrap_evening",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/night/a",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767618000
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:5",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "hours_tokyo_wrap_morning",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/night/a",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767646740
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:5",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "hours_tokyo_wrap_closed_at_06",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/night/a",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767646800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:5.hours",
+    "reason": "outside_hours"
+   }
+  },
+  {
+   "name": "hours_tokyo_wrap_closed_afternoon",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/night/a",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767617940
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:5.hours",
+    "reason": "outside_hours"
+   }
+  },
+  {
+   "name": "ban_ip_blocks_whole_app",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "203.0.113.50",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:101",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "ban_beats_route_rules",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "203.0.113.50",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:101",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "ban_cidr_challenge",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "203.0.114.9",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "challenge",
+    "rule": "ban:102",
+    "reason": "ban_challenge"
+   }
+  },
+  {
+   "name": "ban_scoped_to_route_applies",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "RU",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:103",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "ban_scoped_to_route_skips_other_routes",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "RU",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "ban_asn_step_up_is_a_challenge",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 64500,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "challenge",
+    "rule": "ban:104",
+    "reason": "ban_step_up"
+   }
+  },
+  {
+   "name": "ban_device",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-bad-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:105",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "ban_account",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-frozen",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:106",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "ban_user_agent_pattern_is_case_insensitive",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla SQLMap/1.7",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:107",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "ban_ja3",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "ja3": "E7D705A3286E19EA42F587B344EE6865"
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:108",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "ban_ja4",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "ja4": "t13d1516h2_8daaf6152771_02713d6af862"
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:109",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "expired_ban_is_ignored",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "203.0.113.77",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "unexpired_ban_applies",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "203.0.113.99",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:112",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "ban_expires_exactly_at_its_time",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "203.0.113.99",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767614400
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "review_ban_only_leaves_a_note",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "203.0.113.88",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "ban:111",
+    "reason": "ban_review"
+   }
+  },
+  {
+   "name": "allow_list_ip_beats_cidr_ban",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "203.0.113.200",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "cidr_ban_still_hits_neighbours",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "203.0.113.201",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "ban:113",
+    "reason": "ban_block"
+   }
+  },
+  {
+   "name": "allow_list_user_agent_beats_ban",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "sqlmap partner-monitor",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "indicator_ip_blocks",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "192.0.2.77",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "indicator",
+    "reason": "indicator"
+   }
+  },
+  {
+   "name": "indicator_cidr_blocks_before_expiry",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "192.0.3.9",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610899
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "indicator",
+    "reason": "indicator"
+   }
+  },
+  {
+   "name": "indicator_cidr_ignored_after_expiry",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "192.0.3.9",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610900
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "indicator_expired_ip_ignored",
+   "bundle": "main",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "192.0.2.78",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "money_flag_without_lock_is_normal",
+   "bundle": "main",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "assess:transfer"
+   }
+  },
+  {
+   "name": "money_lock_blocks_money_routes",
+   "bundle": "money_lock",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "lockdown.money",
+    "reason": "money_locked"
+   }
+  },
+  {
+   "name": "money_lock_ignores_other_routes",
+   "bundle": "money_lock",
+   "request": {
+    "method": "GET",
+    "path": "/api/profile/me",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "money_lock_not_bypassed_by_allow_list",
+   "bundle": "money_lock",
+   "request": {
+    "method": "POST",
+    "path": "/api/transfers/1",
+    "ip": "203.0.113.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "lockdown.money",
+    "reason": "money_locked"
+   }
+  },
+  {
+   "name": "maintenance_blocks_everyone",
+   "bundle": "maintenance",
+   "request": {
+    "method": "GET",
+    "path": "/api/profile/me",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "lockdown.maintenance",
+    "reason": "maintenance"
+   }
+  },
+  {
+   "name": "maintenance_allows_staff_ip",
+   "bundle": "maintenance",
+   "request": {
+    "method": "GET",
+    "path": "/api/profile/me",
+    "ip": "192.0.2.50",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "assess:login"
+   }
+  },
+  {
+   "name": "maintenance_allows_health_path",
+   "bundle": "maintenance",
+   "request": {
+    "method": "GET",
+    "path": "/health",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": null,
+    "reason": "no_route"
+   }
+  },
+  {
+   "name": "maintenance_allows_static_glob",
+   "bundle": "maintenance",
+   "request": {
+    "method": "GET",
+    "path": "/static/css/app.css",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": null,
+    "reason": "no_route"
+   }
+  },
+  {
+   "name": "maintenance_allows_allow_listed_ip",
+   "bundle": "maintenance",
+   "request": {
+    "method": "GET",
+    "path": "/api/profile/me",
+    "ip": "203.0.113.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "assess:login"
+   }
+  },
+  {
+   "name": "vpatch_report_notes_only",
+   "bundle": "vpatch_report",
+   "request": {
+    "method": "GET",
+    "path": "/actuator/gateway/routes",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "vpatch:CVE-2022-22947",
+    "reason": "report:vpatch"
+   }
+  },
+  {
+   "name": "vpatch_block",
+   "bundle": "vpatch_block",
+   "request": {
+    "method": "GET",
+    "path": "/actuator/gateway/routes/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "vpatch:CVE-2022-22947",
+    "reason": "vpatch"
+   }
+  },
+  {
+   "name": "vpatch_method_filter",
+   "bundle": "vpatch_block",
+   "request": {
+    "method": "GET",
+    "path": "/debug/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "vpatch_method_match",
+   "bundle": "vpatch_block",
+   "request": {
+    "method": "POST",
+    "path": "/debug/x",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "vpatch:CVE-TEST-POST",
+    "reason": "vpatch"
+   }
+  },
+  {
+   "name": "vpatch_off",
+   "bundle": "vpatch_off",
+   "request": {
+    "method": "GET",
+    "path": "/actuator/gateway/routes",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "report_mode_never_blocks",
+   "bundle": "staged",
+   "request": {
+    "method": "POST",
+    "path": "/api/staged/a",
+    "ip": "102.89.33.7",
+    "country": "KP",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1.country_deny",
+    "reason": "report:country_deny"
+   }
+  },
+  {
+   "name": "report_mode_notes_first_violation",
+   "bundle": "staged",
+   "request": {
+    "method": "POST",
+    "path": "/api/staged/a",
+    "ip": "102.89.33.7",
+    "country": "KP",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "rate_ip_count": 9
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1.country_deny",
+    "reason": "report:country_deny"
+   }
+  },
+  {
+   "name": "report_mode_rate",
+   "bundle": "staged",
+   "request": {
+    "method": "POST",
+    "path": "/api/staged/a",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "rate_ip_count": 3
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1.rate",
+    "reason": "report:rate_ip"
+   }
+  },
+  {
+   "name": "report_mode_clean_request",
+   "bundle": "staged",
+   "request": {
+    "method": "POST",
+    "path": "/api/staged/a",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:1",
+    "reason": "ok"
+   }
+  },
+  {
+   "name": "enforced_route_next_to_report_route",
+   "bundle": "staged",
+   "request": {
+    "method": "POST",
+    "path": "/api/enforced/a",
+    "ip": "102.89.33.7",
+    "country": "KP",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800
+   },
+   "expect": {
+    "decision": "block",
+    "rule": "route:3.country_deny",
+    "reason": "country_deny"
+   }
+  },
+  {
+   "name": "waf_report_leaves_note",
+   "bundle": "staged",
+   "request": {
+    "method": "POST",
+    "path": "/api/waf/a",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "waf_hit": "942100",
+    "challenge_passed": true
+   },
+   "expect": {
+    "decision": "allow",
+    "rule": "route:2.waf",
+    "reason": "report:waf"
+   }
+  },
+  {
+   "name": "waf_report_does_not_stop_later_rules",
+   "bundle": "staged",
+   "request": {
+    "method": "POST",
+    "path": "/api/waf/a",
+    "ip": "102.89.33.7",
+    "country": "NG",
+    "asn": 29465,
+    "ua": "Mozilla/5.0",
+    "account_ref": "acct-1",
+    "device_token": "dev-1",
+    "body_kb": 2,
+    "at": 1767610800,
+    "waf_hit": "942100"
+   },
+   "expect": {
+    "decision": "challenge",
+    "rule": "route:2.require_challenge",
+    "reason": "challenge_required"
+   }
+  }
+ ]
+}

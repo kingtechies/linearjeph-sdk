@@ -1,6 +1,6 @@
 {
   "name": "@linearjeph/sdk",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "description": "Revenue forecasting and growth analytics (Prophecy), error tracking and monitoring, plus an API client and the lj command line for LINEARJEPH Fix, Shield, Ops, Models, Agents, Comply and Email. Zero dependencies.",
   "keywords": [
     "revenue-forecasting",
@@ -28,9 +28,23 @@
     "devsecops",
     "code-fix",
     "compliance",
-    "ai-agents"
+    "ai-agents",
+    "sentry-alternative",
+    "saas-analytics",
+    "typescript",
+    "esm",
+    "cron-monitoring",
+    "heartbeat",
+    "email-api",
+    "fintech",
+    "fraud-detection",
+    "nodejs",
+    "jwt",
+    "waf",
+    "csrf",
+    "ssrf"
   ],
-  "homepage": "https://linearjeph.cc/prophecy",
+  "homepage": "https://linearjeph.cc/docs/sdk/node",
   "bugs": {
     "email": "support@linearjeph.cc",
     "url": "https://linearjeph.cc/help"
@@ -68,6 +82,40 @@
       "require": "./products.cjs",
       "default": "./products.cjs"
     },
+    "./lof": {
+      "types": "./lof.d.ts",
+      "import": "./lof.mjs",
+      "require": "./lof.cjs",
+      "default": "./lof.cjs"
+    },
+    "./lof/browser": {
+      "types": "./lof-browser.d.ts",
+      "default": "./lof-browser.mjs"
+    },
+    "./lof/browser/protect": {
+      "types": "./lof-browser-protect.d.ts",
+      "default": "./lof-browser-protect.mjs"
+    },
+    "./lof/browser/widget": {
+      "types": "./lof-browser-widget.d.ts",
+      "default": "./lof-browser-widget.mjs"
+    },
+    "./lof/browser/intent": {
+      "types": "./lof-browser-intent.d.ts",
+      "default": "./lof-browser-intent.mjs"
+    },
+    "./lof/browser/fields": {
+      "types": "./lof-browser-fields.d.ts",
+      "default": "./lof-browser-fields.mjs"
+    },
+    "./lof/browser/probes": {
+      "types": "./lof-browser-probes.d.ts",
+      "default": "./lof-browser-probes.mjs"
+    },
+    "./lof/react-native": {
+      "types": "./lof-rn.d.ts",
+      "default": "./lof-rn.mjs"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
@@ -88,6 +136,16 @@
     "products.cjs",
     "products.mjs",
     "products.d.ts",
+    "lof.cjs",
+    "lof-scan.cjs",
+    "lof.mjs",
+    "lof.d.ts",
+    "lof/",
+    "lof-browser*.mjs",
+    "lof-browser*.d.ts",
+    "lof-rn.mjs",
+    "lof-rn.d.ts",
+    "CHANGELOG.md",
     "bin/linearjeph.cjs",
     "bin/lj.cjs"
   ],

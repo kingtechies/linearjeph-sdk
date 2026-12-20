@@ -22,7 +22,20 @@ Zero runtime dependencies. MIT licensed.
 | Ruby 3.0+ / Rails | `linearjeph` gem | `curl -LO https://linearjeph.cc/sdk/linearjeph-1.4.0.gem && gem install ./linearjeph-1.4.0.gem` | [`ruby/`](ruby) |
 | Browser | `prophecy.js` | `<script src="https://linearjeph.cc/sdk/prophecy.js"></script>` | — |
 
+LOF-only and extra packages (registry where we have one, otherwise GitHub or a download):
+
+| Language | Package | Install | Folder |
+|---|---|---|---|
+| Rust | `linearjeph-lof` (crates.io) | `cargo add linearjeph-lof` | [`rust/`](rust) |
+| Java / Kotlin 17+ | `cc.linearjeph:linearjeph-lof` | download the jar from https://linearjeph.cc/sdk/ and add it to the classpath | [`java/`](java) |
+| .NET 8 | `LinearJeph.Lof` | download the `.nupkg` from https://linearjeph.cc/sdk/, `dotnet nuget add source <folder>` | [`dotnet/`](dotnet) |
+| Swift | `LinearJephLof` | SwiftPM `https://github.com/kingtechies/linearjeph-swift.git`, from `1.0.0` | [`swift/`](swift) |
+| Dart / Flutter | `linearjeph_lof` | `linearjeph_lof: { git: { url: https://github.com/kingtechies/linearjeph-sdk.git, path: dart, ref: dart/v1.0.0 } }` | [`dart/`](dart) |
+| MCP server | `@linearjeph/mcp-server` | `npx -y @linearjeph/mcp-server` | [`mcp-server/`](mcp-server) |
+
 Every package can also be downloaded from https://linearjeph.cc/sdk/ (checksums: https://linearjeph.cc/sdk/SHA256SUMS).
+All install routes per language: https://linearjeph.cc/docs/sdk/install. Each version is a GitHub Release on this repository
+(tags `<language>/vX.Y.Z`, for example `go/v1.6.0`, `swift/v1.0.0`, `mcp/v0.3.0`) with the built artifact attached.
 
 ## Product SDKs and the `lj` command
 
@@ -56,13 +69,6 @@ lj email domains add acme.com | lj email domains verify 3 | lj email messages | 
 ```
 
 `lj email send` exits 1 when the message is rejected (unverified domain, plan limit, suspended) and 2 on usage, auth or API errors. Go ships `lj email send` only.
-
-## MCP server and GitHub Action
-
-- **[`mcp-server/`](mcp-server)**: `@linearjeph/mcp-server`, a Model Context Protocol server. Your AI assistant (Claude, Cursor, VS Code) can run a Vibe Scan, gate a build, list findings, queue a FixOps job and send email with a `LJ_API_KEY`.
-  Run it with `npx -y @linearjeph/mcp-server@0.1.0`.
-- **[`github-action/`](github-action)**: the Shield gate. Fail a pull request when a Vibe Scan finds issues at or above a severity:
-  `uses: kingtechies/linearjeph-sdk/github-action@github-action/v0.1.0`.
 
 ## Prophecy in 30 seconds
 

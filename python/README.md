@@ -128,3 +128,77 @@ lj email domains add acme.com | lj email domains verify 3 | lj email messages | 
 ```
 
 `lj email send` exits 1 when the message is rejected, 2 on usage, auth or API errors.
+
+## LJ Cards
+
+Read your LJ Cards and pay for orders from them (API key scope `cards`, free, no product needed). The SDK is read only: creating, funding, closing, revealing and sharing cards stays in the dashboard. An order that needs a team approval answers HTTP 202 and the SDK returns a typed `approval pending` result instead of failing.
+
+```python
+from linearjeph import Client, ApprovalPending
+lj = Client()
+for card in lj.cards.list()["results"]:
+    print(card["number_masked"], card["balance"], card["currency"])
+lj.cards.get(7)
+lj.cards.transactions(7, limit=20, offset=0)
+res = lj.cards.pay("market/<your-order-route>", {"sku": "..."}, card_id=7)   # pay_with=ljcard, ljcard_id=7
+if isinstance(res, ApprovalPending):
+    print("waiting for approval", res.approval)
+```
+
+```
+lj card list | lj card show 7 | lj card transactions 7 --limit 20     # add --json for raw JSON
+```
+
+## LOF (Layers of Fintech)
+
+Fintech security helpers, a risk API client and a local code scanner (API key scope `lof`, paid product).
+
+```python
+from linearjeph import Client, lof
+lof.tokenize("bvn", "222-1234-5678")        # lofh1_...: send tokens, never raw BVN, NIN, phone, email or account numbers
+lof.money.parse("12.30")                    # 1230 kobo; a float raises TypeError
+lof.money.allocate(100, [1, 1, 1])          # [34, 33, 33]
+lof.nuban.valid("058", "0123456785")        # True
+lof.crypto.verify_webhook(secret, body, header)
+
+lj = Client()
+r = lj.lof.assess(event="transfer", event_id="tx_9001", user_ref="u42", amount_kobo=250000, kyc_tier=1,
+                  identifiers=[{"kind": "bvn", "value": bvn}], ip="102.89.33.7")   # the value is tokenised locally
+```
+
+```
+lj lof scan .            # local report; builds lof.manifest/1 (names, counts, paths, never source code)
+lj lof scan . --send     # post the manifest and print your red/amber/green posture
+lj lof kobo-plan . --dialect postgres   # expand/backfill/verify/contract SQL for each float money column
+```
+
+### LOF v2 (1.6.0)
+
+```python
+lj.lof.cases.list(status="open"); lj.lof.screen("Aminu Dantata", kind="person", threshold=90)
+t = lj.lof.vault.tokenize("bvn", "22212345678")                       # card numbers are refused locally
+lj.lof.audit.verify_chain(lj.lof.audit.list(from_seq=1)["events"])    # recomputed locally, no network
+lj.lof.webhooks.verify(secret, raw_body, request.headers["LOF-Signature"])
+
+from linearjeph.lof import jwt, session, refresh, csrf, headers, waf, url
+claims = jwt.verify(token, {"k1": secret}, algorithms=["HS256"], issuer="api", audience="app")   # never "none"
+url.safe_outbound("https://partner.example.com/hook")                 # SSRF guard (DNS resolved, private ranges refused)
+url.safe_redirect(next_url, ["app.example.com"])                      # open-redirect guard
+```
+
+Guards (every framework import is lazy; fail open by default, 800 ms network timeout):
+
+```python
+from linearjeph.lof.guards import LofGuard, LofWsgiMiddleware, LofAsgiMiddleware
+guard = LofGuard(client=lj, bundle_key=os.environ["LOF_BUNDLE_KEY"], waf="report",
+                 assess_routes={"/api/transfers/*": lambda r: {"event": "transfer", "event_id": r.request_id, "ip": r.ip}})
+app.wsgi_app = LofWsgiMiddleware(app.wsgi_app, guard)         # Flask, Pyramid, Bottle, any WSGI
+app = LofAsgiMiddleware(app, guard)                           # Starlette, FastAPI, any ASGI
+# Django: MIDDLEWARE += ["linearjeph.lof.guards.django.LofMiddleware"]; LOF_GUARD = {...}; @lof_protect(assess=...)
+# Flask:  from linearjeph.lof.guards.flask import LofFlask; LofFlask(app, guard=guard)
+# FastAPI: Depends(linearjeph.lof.guards.fastapi.lof_dependency(guard, assess="transfer"))
+```
+
+Extras: `lof.idempotency.IdempotencyMiddleware` (money routes), `lof.logfilter.install()` (PII out of logs), `lof.validators` (refuse float money in Django and SQLAlchemy models), `lof.tasks.guarded_payout` (assess before a payout job), `lof.receiver.WebhookReceiver` (rotation and dedupe). `lof.jwt` RS256, ES256 and EdDSA need `pip install cryptography` (HS256 does not).
+
+Standard library only. PIN hashing uses argon2id when `argon2-cffi` is installed, otherwise scrypt (N=2^15, r=8, p=1). `lof.crypto.seal` and `open` (AES-256-GCM) need `pip install cryptography`.

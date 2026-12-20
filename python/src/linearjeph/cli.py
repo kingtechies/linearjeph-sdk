@@ -1,7 +1,7 @@
 """The `lj` command line for the LINEARJEPH product SDKs. Standard library only.
 
     lj login | logout | whoami
-    lj fix | shield | ops | models | agents | comply | email ...
+    lj fix | shield | ops | models | agents | comply | email | card ...
     lj api GET fixops/jobs
 
 Key lookup: --key, then $LJ_API_KEY, then ~/.config/linearjeph/credentials. Output is a table, or raw JSON with --json.
@@ -17,7 +17,7 @@ from . import products
 from .products import ApiError, Client, severity_rank
 
 EXIT_OK, EXIT_FAIL, EXIT_USAGE = 0, 1, 2
-PRODUCTS = ("fix", "shield", "ops", "models", "agents", "comply", "email")
+PRODUCTS = ("fix", "shield", "ops", "models", "agents", "comply", "email", "card", "lof")
 # API error codes of POST email/send that mean "the message was refused" (exit 1) rather than a broken call (exit 2)
 SEND_REJECTED = ("invalid", "domain_not_verified", "not_subscribed", "limit_reached", "insufficient_credit", "rate_limited",
                  "suspended", "sending_disabled")
@@ -508,6 +508,96 @@ def cmd_email(c, a, out):
     return EXIT_OK
 
 
+def _card_id(value):
+    if not products._SLUG.match(str(value)):
+        raise UsageError("card id is not valid: %r" % value)
+    return value
+
+
+def _card_row(cd):
+    return [("ID", "id"), ("LABEL", "label"), ("CARD", lambda r: r.get("number_masked") or ("LJ ...." + str(r.get("last4") or ""))),
+            ("EXP", "exp"), ("STATUS", "status"), ("BALANCE", lambda r: "%s %s" % (r.get("balance"), r.get("currency") or "")),
+            ("MONTHLY", lambda r: "%s / %s" % (r.get("monthly_spent"), r.get("monthly_limit") or "no limit"))]
+
+
+def cmd_card(c, a, out):
+    sub = a.card_cmd
+    if sub == "list":
+        out.emit(c.cards.list(), lambda d: render_table(_results(d), _card_row(None)))
+    elif sub == "show":
+        out.emit(c.cards.get(_card_id(a.id)), lambda d: render_kv(d, [
+            "id", "label", "holder_name", "number_masked", "exp", "status", "balance", "currency", "per_charge_limit",
+            "monthly_limit", "monthly_spent", "allowed_categories", "low_balance_alert", "autopay", "is_owner"]))
+    elif sub == "transactions":
+        out.emit(c.cards.transactions(_card_id(a.id), limit=a.limit, offset=a.offset), lambda d: render_table(_results(d), [
+            ("ID", "id"), ("WHEN", "created_at"), ("KIND", "kind"), ("AMOUNT", "amount"), ("BALANCE", "balance_after"),
+            ("DESCRIPTION", "description")]))
+    return EXIT_OK
+
+
+def _lof_local(a):
+    """lof scan (without --send) and lof kobo-plan only read local files: no API key needed."""
+    sub = getattr(a, "lof_cmd", None)
+    return sub == "kobo-plan" or (sub == "scan" and not getattr(a, "send", False))
+
+
+def _float_text(m):
+    f = m["findings"]
+    lines = ["project      %s  (%s)" % (m["project"]["name"], ", ".join(m["project"]["languages"]) or "no code found"),
+             "frameworks   %s" % (", ".join(m["project"]["frameworks"]) or "-"),
+             "float money  %d field(s)" % len(f["money_float_fields"])]
+    for x in f["money_float_fields"][:20]:
+        lines.append("  %s:%s  %s (%s)" % (x["file"], x["line"], x["field"], x["type"]))
+    flags = ["secrets_in_repo", "sql_string_concat", "cors_wildcard", "debug_enabled", "logs_pii", "rate_limiting",
+             "idempotency_keys", "double_entry_ledger", "mfa", "webhook_signature_verify", "audit_log", "field_encryption",
+             "hsts", "csp"]
+    for k in flags:
+        lines.append("%s  %s" % (k.ljust(26), _cell(f[k])))
+    for k in ("password_hashing", "pin_hashing", "weak_hashes"):
+        lines.append("%s  %s" % (k.ljust(26), ", ".join(f[k]) or "-"))
+    lines.append("manifest contains names, counts and file paths only, never source code")
+    return "\n".join(lines)
+
+
+def cmd_lof(c, a, out):
+    from . import lof
+    sub = a.lof_cmd
+    if sub == "scan":
+        try:
+            manifest = lof.scan(a.dir)
+        except ValueError as exc:
+            raise UsageError(str(exc))
+        if not getattr(a, "send", False):
+            out.emit(manifest, _float_text)
+            return EXIT_OK
+        result = (c or _resolve_client(a)).lof.posture(manifest)
+        def text(d):
+            lines = ["posture score  %s" % d.get("score")]
+            for fw in d.get("frameworks") or []:
+                lines.append("  %s  %s  (red %s, amber %s, green %s)" % (str(fw.get("id")).ljust(10), fw.get("score"), fw.get("red"), fw.get("amber"), fw.get("green")))
+            reds = [r for r in d.get("results") or [] if r.get("status") == "red"]
+            for r in reds[:25]:
+                lines.append("RED  %s  %s" % (r.get("rule_id"), r.get("title")))
+            return "\n".join(lines)
+        out.emit(result, text)
+    elif sub == "kobo-plan":
+        try:
+            plan = lof.kobo_plan(a.dir, a.dialect)
+        except ValueError as exc:
+            raise UsageError(str(exc))
+        if getattr(a, "json", False):
+            out.emit({"dialect": a.dialect, "plan": plan}, lambda d: d["plan"])
+        else:
+            out.stdout.write(plan)
+    elif sub == "overview":
+        out.emit(c.lof.overview(), lambda d: render_kv(d, ["decisions_24h", "decisions_7d"]) + "\n" + json.dumps(d, indent=2, sort_keys=True))
+    elif sub == "posture":
+        out.emit(c.lof.posture(), lambda d: "score %s\n" % d.get("score") + render_table(
+            [r for r in d.get("results") or [] if r.get("status") != "green"],
+            [("RULE", "rule_id"), ("STATUS", "status"), ("SEVERITY", "severity"), ("TITLE", "title")]))
+    return EXIT_OK
+
+
 def cmd_api(c, a, out):
     body = _json_arg(a.data, "--data")
     data = c.request(a.method.upper(), a.path, body)
@@ -636,13 +726,28 @@ def build_parser():
     leaf(em, "messages", "Recent messages", arg("--status"), arg("--limit", type=int))
     leaf(em, "usage", "Plan, emails and domains used")
 
+    cd = group("card", "LJ Cards: list, show, transactions (read only)", "card_cmd")
+    leaf(cd, "list", "Cards you can spend from")
+    leaf(cd, "show", "One card: balance, limits, status", arg("id"))
+    leaf(cd, "transactions", "A card's transactions", arg("id"), arg("--limit", type=int), arg("--offset", type=int))
+
+    lf = group("lof", "LOF (Layers of Fintech): scan your code, plan the kobo migration, posture", "lof_cmd")
+    leaf(lf, "scan", "Scan a project for fintech security signals; --send posts the manifest (no source code) to LOF",
+         arg("dir", nargs="?", default=".", help="project directory (default .)"),
+         arg("--send", action="store_true", help="send the manifest to LOF and print the posture (needs a key with scope lof)"))
+    leaf(lf, "kobo-plan", "Print the SQL plan that moves each float money column to integer kobo",
+         arg("dir", nargs="?", default=".", help="project directory (default .)"),
+         arg("--dialect", choices=("postgres", "mysql"), default="postgres", help="SQL dialect (default postgres)"))
+    leaf(lf, "overview", "Decisions, layers, posture and network summary")
+    leaf(lf, "posture", "Latest posture run: rules that are not green")
+
     leaf(top, "api", "Call any endpoint", arg("method", help="GET, POST, PATCH, PUT or DELETE"),
          arg("path", help="path under /api/v1/, e.g. fixops/jobs"), arg("--data", help="JSON body, or @file"))
     return root
 
 
 _HANDLERS = {"fix": cmd_fix, "shield": cmd_shield, "ops": cmd_ops, "models": cmd_models, "agents": cmd_agents,
-             "comply": cmd_comply, "email": cmd_email, "api": cmd_api, "whoami": cmd_whoami}
+             "comply": cmd_comply, "email": cmd_email, "card": cmd_card, "lof": cmd_lof, "api": cmd_api, "whoami": cmd_whoami}
 
 
 def _resolve_client(args):
@@ -692,7 +797,7 @@ def main(argv=None):
             gone = delete_credentials()
             out.emit({"removed": gone}, lambda d: "Removed saved credentials." if d["removed"] else "No saved credentials.")
             return EXIT_OK
-        client = _resolve_client(args)
+        client = None if (args.cmd == "lof" and _lof_local(args)) else _resolve_client(args)
         return _HANDLERS[args.cmd](client, args, out)
     except UsageError as exc:
         out.note("lj: error: %s" % exc)

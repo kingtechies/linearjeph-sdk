@@ -1,0 +1,15 @@
+name: linearjeph_lof
+description: LOF (Layers of Fintech) client/mobile SDK. Identifier tokens, masks, integer-kobo money, NUBAN and device signals. No API key, no network.
+version: 1.0.0
+homepage: https://linearjeph.cc/docs/sdk/lof
+repository: https://github.com/kingtechies/linearjeph-sdk/tree/main/dart
+issue_tracker: https://github.com/kingtechies/linearjeph-sdk/issues
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  crypto: 3.0.6
+
+dev_dependencies:
+  test: 1.25.8

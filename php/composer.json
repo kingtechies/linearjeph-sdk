@@ -1,9 +1,9 @@
 {
     "name": "linearjeph/sdk",
-    "description": "LINEARJEPH for PHP and Laravel: Prophecy revenue forecasting and growth analytics (MRR/ARR projection, churn, feature impact, codebase scan, history import) plus the product API client for Fix, Shield, Ops, Models, Agents, Comply and Email. Zero dependencies.",
+    "description": "LINEARJEPH for PHP and Laravel: Prophecy revenue forecasting and growth analytics (MRR/ARR projection, churn, feature impact, codebase scan, history import) plus the product API client for Fix, Shield, Ops, Models, Agents, Comply, Email, Cards and LOF (Layers of Fintech: client, token/session/WAF/SSRF helpers, policy bundle and request guards). Zero dependencies.",
     "type": "library",
     "license": "MIT",
-    "version": "1.4.0",
+    "version": "1.6.0",
     "keywords": [
         "revenue-forecasting",
         "mrr",
@@ -16,15 +16,30 @@
         "laravel",
         "psr-15",
         "prophecy",
-        "linearjeph"
+        "linearjeph",
+        "saas-analytics",
+        "error-tracking",
+        "api-client",
+        "email-api",
+        "lof",
+        "fintech",
+        "jwt",
+        "ssrf",
+        "waf",
+        "nigeria"
     ],
-    "homepage": "https://linearjeph.cc/prophecy",
+    "homepage": "https://linearjeph.cc/docs/sdk/prophecy",
     "require": {
         "php": ">=8.1"
     },
     "suggest": {
         "ext-curl": "Faster HTTP transport (stream contexts are used otherwise)",
-        "ext-zlib": "Gzip request bodies"
+        "ext-zlib": "Gzip request bodies",
+        "ext-openssl": "JWT RS/ES, AES-256-GCM sealing",
+        "ext-sodium": "EdDSA (Ed25519) JWTs",
+        "ext-apcu": "ApcuStore for rate limits and nonces shared by FPM workers",
+        "psr/http-server-middleware": "Real PSR-15 interfaces for Psr15Middleware (minimal ones are declared when absent)",
+        "monolog/monolog": "Use LinearJeph\\Lof\\Redact as a processor"
     },
     "autoload": {
         "psr-4": {
@@ -45,6 +60,14 @@
     "support": {
         "email": "support@linearjeph.cc",
         "docs": "https://linearjeph.cc/docs/sdk/prophecy",
-        "source": "https://github.com/kingtechies/linearjeph-sdk/tree/main/php"
+        "source": "https://github.com/kingtechies/linearjeph-sdk/tree/main/php",
+        "issues": "https://github.com/kingtechies/linearjeph-sdk/issues"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "LinearJeph\\Lof\\Laravel\\LofServiceProvider"
+            ]
+        }
     }
 }

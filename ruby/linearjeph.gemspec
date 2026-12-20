@@ -11,13 +11,14 @@ Gem::Specification.new do |s|
                   "cohort retention, feature impact and a ranked 90-day plan. Standard library only."
   s.authors     = ["LINEARJEPH"]
   s.email       = ["support@linearjeph.cc"]
-  s.homepage    = "https://linearjeph.cc/prophecy"
+  s.homepage    = "https://linearjeph.cc/docs/sdk/prophecy"
   s.license     = "MIT"
   s.required_ruby_version = ">= 3.0"
   s.metadata    = {
-    "homepage_uri" => "https://linearjeph.cc/prophecy",
+    "homepage_uri" => "https://linearjeph.cc/docs/sdk/prophecy",
     "documentation_uri" => "https://linearjeph.cc/docs/sdk/prophecy",
     "source_code_uri" => "https://github.com/kingtechies/linearjeph-sdk/tree/main/ruby",
+    "bug_tracker_uri" => "https://github.com/kingtechies/linearjeph-sdk/issues",
     "changelog_uri" => "https://github.com/kingtechies/linearjeph-sdk/blob/main/ruby/CHANGELOG.md",
     "rubygems_mfa_required" => "true",
   }

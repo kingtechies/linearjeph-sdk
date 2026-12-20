@@ -1,0 +1,55 @@
+[package]
+name = "linearjeph-lof"
+version = "1.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "LOF (Layers of Fintech) SDK: identifier tokens, integer-kobo money, NUBAN, PIN hashing, webhook verification, sealing, and a blocking API client."
+license = "MIT"
+homepage = "https://linearjeph.cc/docs/sdk/lof"
+repository = "https://github.com/kingtechies/linearjeph-sdk"
+authors = ["LINEARJEPH <support@linearjeph.cc>"]
+include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
+readme = "README.md"
+keywords = ["fintech", "fraud", "nigeria", "kobo", "security"]
+categories = ["cryptography", "api-bindings"]
+
+[features]
+default = ["client"]
+# JSON-based helpers: JWT (HS256), audit chain, policy bundle, guard, Kobo newtype, idempotency.
+json = ["dep:serde", "dep:serde_json"]
+# Blocking HTTP client for the LOF API (server side only). Disable for tokens, money and crypto only.
+client = ["json", "dep:ureq"]
+# Optional JWT algorithms (HS256 is always on with `json`). RS256 is verify-only.
+jwt-rs256 = ["json", "dep:rsa"]
+jwt-es256 = ["json", "dep:p256"]
+jwt-eddsa = ["json", "dep:ed25519-dalek"]
+# tower Layer around the framework-neutral Guard.
+tower = ["json", "dep:tower-layer", "dep:tower-service", "dep:http"]
+# MakeWriter that redacts identifiers from tracing-subscriber fmt output.
+tracing-redact = ["dep:tracing-subscriber"]
+
+[dependencies]
+sha2 = "=0.10.9"
+hmac = "=0.12.1"
+aes-gcm = "=0.10.3"
+scrypt = "=0.11.0"
+base64 = "=0.22.1"
+subtle = "=2.6.1"
+serde = { version = "=1.0.228", features = ["derive"], optional = true }
+serde_json = { version = "=1.0.145", optional = true }
+rsa = { version = "=0.9.10", optional = true, default-features = false, features = ["std", "sha2"] }
+p256 = { version = "=0.13.2", optional = true, default-features = false, features = ["std", "ecdsa"] }
+ed25519-dalek = { version = "=2.2.0", optional = true, default-features = false, features = ["std"] }
+tower-layer = { version = "=0.3.3", optional = true }
+tower-service = { version = "=0.3.3", optional = true }
+http = { version = "=1.4.0", optional = true }
+tracing-subscriber = { version = "=0.3.23", optional = true, default-features = false, features = ["fmt", "std"] }
+ureq = { version = "=2.12.1", optional = true, default-features = false, features = ["tls"] }
+
+[dev-dependencies]
+serde_json = "=1.0.145"
+tracing = "=0.1.44"
+
+# RSA key generation in the optional RS256 test is slow without optimisation.
+[profile.dev.package."*"]
+opt-level = 2

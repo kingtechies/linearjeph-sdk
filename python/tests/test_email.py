@@ -124,5 +124,5 @@ def test_cli_domains_messages_usage(fake):
 
 
 def test_version_is_1_4_0():
-    assert products.SDK_VERSION == "1.4.0"
+    assert products.SDK_VERSION == "1.6.0"
     assert products.attachment(b"x", "a.txt")["content"] == "eA=="

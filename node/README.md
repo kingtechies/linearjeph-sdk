@@ -109,7 +109,7 @@ jobs:
     steps:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npx -y @linearjeph/sdk@1.4.0 shield gate --project 12 --fail-on high
+      - run: npx -y @linearjeph/sdk@1.5.0 shield gate --project 12 --fail-on high
         env:
           LJ_API_KEY: ${{ secrets.LJ_API_KEY }}
 ```
@@ -137,3 +137,105 @@ lj email domains add acme.com | lj email domains verify 3 | lj email messages | 
 
 `lj email send` exits 1 when the message is rejected, 2 on usage, auth or API errors.
 
+## LJ Cards
+
+Read your LJ Cards and pay for orders from them (API key scope `cards`, free, no product needed). The SDK is read only: creating, funding, closing, revealing and sharing cards stays in the dashboard. An order that needs a team approval answers HTTP 202 and the SDK returns a typed `approval pending` result instead of failing.
+
+```js
+const { Client, ApprovalPending } = require("@linearjeph/sdk/products");
+const lj = new Client();
+for (const card of (await lj.cards.list()).results) console.log(card.number_masked, card.balance, card.currency);
+await lj.cards.get(7);
+await lj.cards.transactions(7, 20, 0);                                    // id, limit, offset
+const res = await lj.cards.pay("market/<your-order-route>", { sku: "..." }, 7);   // pay_with=ljcard, ljcard_id=7
+if (res instanceof ApprovalPending) console.log("waiting for approval", res.approval);
+```
+
+```
+lj card list | lj card show 7 | lj card transactions 7 --limit 20     # add --json for raw JSON
+```
+
+## LOF (Layers of Fintech)
+
+Fraud, identity and security building blocks for Nigerian fintech, plus a posture scanner for your code (paid product, API key scope `lof`). Import it as `@linearjeph/sdk/lof`. Money is integer kobo (BigInt) and raw BVN, NIN, phone, email and account numbers never leave your system: the client sends `lofh1_` tokens.
+
+```js
+const lof = require("@linearjeph/sdk/lof");
+lof.tokenize("bvn", "222-1234-5678");              // lofh1_... (SHA-256 token, same in every LOF SDK)
+lof.mask("phone", "08031234567");                  // +234803****567
+lof.money.parse("12.30");                          // 1230n; floats are refused, a number is kobo and must be a safe integer
+lof.money.feeBps(10000n, 150n);                    // 150n (half up);  lof.money.allocate(100n, [1, 1, 1]) -> [34n, 33n, 33n]
+lof.nuban.valid("058", "0123456785");              // true
+const stored = await lof.crypto.hashPin("1234");   // scrypt$32768$8$1$salt$hash
+await lof.crypto.verifyPin("1234", stored);        // true (constant time)
+lof.crypto.verifyWebhook(secret, rawBody, signatureHeader);   // t=<unix>,v1=<hmac>, 300 s tolerance
+const sealed = lof.crypto.seal(key32, "secret", "aad");   // lofe1.<nonce>.<ciphertext>, AES-256-GCM
+
+const { Client } = require("@linearjeph/sdk/products");   // server side only: it refuses to run in a browser
+const c = new Client();                                    // LJ_API_KEY, LJ_BASE_URL
+const a = await c.lof.assess({ event: "transfer", event_id: "tx-42", user_ref: "u1", amount_kobo: 250000n, ip: "102.89.33.7",
+  identifiers: [{ kind: "bvn", value: "22212345678" }] });   // values are tokenised locally; a.decision is allow|step_up|review|deny
+await c.lof.outcome(a.assessment_id, "fraud");             // feeds calibration
+await c.lof.check({ identifiers: [{ kind: "phone", value: "08031234567" }], ips: ["102.89.33.7"] });   // consortium lookup
+```
+
+Writes carry an `Idempotency-Key` (the `event_id` for `assess`) and retry on 429 and 5xx. Other methods: `report`, `posture`, `latestPosture`, `ledgerSnapshot`, `sweep`, `policyGet`, `policyPut`, `overview`, `status`.
+
+### LOF v2 (1.6.0): server-side clients, token helpers and framework guards
+
+Everything below is server side and has zero dependencies. The v2 client namespaces hang off `c.lof` (same key, same browser refusal, writes carry an `Idempotency-Key`):
+
+```js
+await c.lof.cases.list({ status: "open" });  await c.lof.cases.resolve(id, { resolution: "confirmed_fraud", report_to_consortium: true, category: "mule" });
+await c.lof.reports.str({ case_ids: [id], narrative: "..." });        // draft only; you file it through your own account
+const r = await c.lof.reports.download(rid, "xml");                    // c.lof.reports() is still the v1 call
+const hook = await c.lof.webhooks.create({ url: "https://you.example.ng/lof", events: ["case.opened"] });   // hook.secret is shown once
+c.lof.webhooks.verify(hook.secret, rawBody, req.headers["lof-signature"]);
+await c.lof.screen("Alhaji Musa Bello", "person", "1970-01-01", "NG");    // sanctions screening; c.lof.screenLists.* for your own lists
+const t = await c.lof.vault.tokenize("bvn", "22212345678");            // card numbers are refused
+const log = await c.lof.audit.export();  c.lof.audit.verifyChain(log, { anchor: headHashFromYourEmail });   // local, no network
+await c.lof.bot.classify({ ip, user_agent, headers });  await c.lof.net.lookup([ip]);  await c.lof.ai.inspect({ direction: "input", text });
+await c.lof.wall.bans.create({ kind: "asn", value: "AS64500", action: "block" });  const bundle = await c.lof.wall.bundle(process.env.LOF_BUNDLE_KEY);
+```
+
+Token, session and HTTP helpers (`@linearjeph/sdk/lof`):
+
+```js
+const { jwt, session, cookie, refresh, csrf, nonce, signRequest, headers, waf, url } = require("@linearjeph/sdk/lof");
+jwt.verify(token, keys, { algorithms: ["RS256"], issuer, audience, maxAge: 3600, leeway: 30 });   // allowlist required; none, alg/key confusion, crit, oversize, unknown kid all throw
+jwt.sign({ sub: "u1" }, privateKey, { expiresIn: 900, kid: "2026-12" });                          // HS256 / RS256 / ES256 / EdDSA
+const s = session.sign("sess_1", secret, 3600);  session.verify(s, [newSecret, oldSecret]);      // rotation: first signs, any verifies
+res.setHeader("Set-Cookie", cookie.build("sid", s, { hostPrefix: true, maxAge: 3600 }));          // __Host-sid; Secure, HttpOnly, SameSite=Lax
+const first = await refresh.issue("device-1", store);  const next = await refresh.rotate(first.token, store);   // reusing `first` revokes the family
+csrf.issue(sessionId, secret);  csrf.check(cookieToken, headerToken, sessionId, secret);
+await nonce.check(store, requestNonce, 300);                      // false on replay
+signRequest.sign({ method, path, body, secret });                 // t=..,v1=.. ; await signRequest.verify({ ..., header, secret, replay: store })
+const { headers: h, nonce: cspNonce } = headers.secure();         // CSP with a per-response nonce, HSTS and the rest
+const safe = await url.safeOutbound(userSuppliedUrl);              // DNS resolved, private/loopback/metadata refused; connect to safe.address
+url.safeRedirect(req.query.next, ["app.example.ng"], "/home");     // open-redirect guard
+```
+
+Framework guards. One core: signed policy bundle (ETag, 60 s cache, HMAC verified, rollback refused), bans, per-route rules, bot classify and challenge-pass verification, assess on money routes, WAF (report-only unless you choose `block`), CSRF, per-IP rate limit, body limit, slow-request cut-off, tarpit and batched events to `net/events`. Default is fail-open with a warning (800 ms timeout); `failClosed: true` answers 503. Denials carry `LOF-Request-Id`; `challenge` is 401 with `LOF-Challenge: required`, rate limiting is 429 with `Retry-After`.
+
+```js
+const guard = lof.guard.create({ client: c, bundleKey: process.env.LOF_BUNDLE_KEY, trustProxy: 1,
+  bot: { routes: ["/login", "/api/transfers/**"] }, assess: { routes: [{ pattern: "/api/transfers/*", methods: ["POST"], event: "transfer" }] },
+  csrf: { secret, getSessionId: (r) => r.headers["x-session"] }, getAccount: (r) => r.headers["x-user"] });
+app.use(guard.express());                                // Express / Connect
+await fastify.register(guard.fastify());                 // Fastify
+@UseGuards(new (guard.NestGuard)())                      // NestJS, no Nest dependency
+export const POST = guard.next(async (req) => Response.json({ ok: true }));   // Next.js (App Router or Pages API)
+lof.guard.hardenServer(server);                          // header, request and keep-alive timeouts
+```
+
+`trustProxy` is `false` by default (the socket address is the client). A number is how many proxy hops to trust, an array of CIDRs trusts those proxies; never trust `X-Forwarded-For` blindly, an attacker can prepend entries. The WAF is a tripwire for obvious attack strings, not a substitute for parameterised queries and output encoding.
+
+Extras (`lof.extras`): `idempotency()` for money routes (same key and request replays the stored response, a different request is 422, a concurrent one is 409), `costBudget()` per-route request cost budgets, `securityTxt()` (RFC 9116, with middleware), `signWebhook()` / `sendWebhook()` for your own outbound webhooks through the SSRF guard, and `redact()` / `redactingFormatter()` to keep BVN, NIN, phones, emails, cards and keys out of your logs. Shared test vectors for all of the above are in `docs/lof/vectors-v2.json`.
+
+```
+lj lof scan [dir] [--send] [--json] [--declare answers.json] [--no-audit]
+lj lof kobo-plan [dir] --dialect postgres|mysql
+lj lof posture | lj lof overview | lj lof status
+```
+
+`lj lof scan` reads your project locally (JS and TS, Python, Go, PHP, Ruby, Java and Kotlin, SQL migrations, Prisma) and builds a manifest of findings: float money columns, password and PIN hashing, weak hashes, secret counts (never values), cookie flags, CORS, rate limiting, idempotency keys, ledger tables, MFA, webhook signature checks, audit log, HSTS and CSP, debug flags, SQL string building and `npm audit` counts from `package-lock.json` (use `--no-audit` to skip). It never sends source code. Nothing is sent unless you pass `--send`, which posts the manifest with your key and prints your posture score. `declared` (DPO, DPIA and similar answers) stays empty unless you pass `--declare answers.json`. `lj lof kobo-plan` prints the expand, backfill, verify, switch and contract SQL for every float money column so you can move to integer kobo without downtime.
