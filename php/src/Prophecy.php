@@ -5,6 +5,8 @@ namespace Linearjeph;
 
 use Linearjeph\Prophecy\Client;
 use Linearjeph\Prophecy\Middleware;
+use Linearjeph\Prophecy\OracleGroup;
+use Linearjeph\Prophecy\OracleResult;
 use Linearjeph\Prophecy\ProphecyException;
 use Linearjeph\Prophecy\Scanner;
 
@@ -119,6 +121,112 @@ final class Prophecy
     public static function embedUrl(int $ttl = 3600): string
     {
         return self::need()->embedUrl($ttl);
+    }
+
+    /** @param array<string,mixed>|object $input */
+    public static function oracle(string $tool, array|object $input = [], bool $save = false, ?string $idempotencyKey = null): OracleResult
+    {
+        return self::need()->oracle($tool, $input, $save, $idempotencyKey);
+    }
+
+    public static function ask(?string $question = null, ?array $traditions = null, bool $save = false, ?string $idempotencyKey = null, ?string $topic = null): OracleResult
+    {
+        return self::need()->ask($question, $traditions, $save, $idempotencyKey, $topic);
+    }
+
+    public static function decisions(?string $status = null): array
+    {
+        return self::need()->decisions($status);
+    }
+
+    public static function createDecision(array $decision, ?string $idempotencyKey = null): array
+    {
+        return self::need()->createDecision($decision, $idempotencyKey);
+    }
+
+    public static function updateDecision(int $id, array $changes): array
+    {
+        return self::need()->updateDecision($id, $changes);
+    }
+
+    public static function faith(): OracleGroup
+    {
+        return self::need()->faith();
+    }
+
+    public static function oracleTools(): array
+    {
+        return self::need()->oracleTools();
+    }
+
+    public static function start(): OracleGroup
+    {
+        return self::need()->start();
+    }
+
+    public static function decide(): OracleGroup
+    {
+        return self::need()->decide();
+    }
+
+    public static function quantum(): OracleGroup
+    {
+        return self::need()->quantum();
+    }
+
+    public static function physics(): OracleGroup
+    {
+        return self::need()->physics();
+    }
+
+    public static function patterns(): OracleGroup
+    {
+        return self::need()->patterns();
+    }
+
+    public static function learn(): OracleGroup
+    {
+        return self::need()->learn();
+    }
+
+    public static function mind(): OracleGroup
+    {
+        return self::need()->mind();
+    }
+
+    public static function seo(): OracleGroup
+    {
+        return self::need()->seo();
+    }
+
+    public static function machines(): OracleGroup
+    {
+        return self::need()->machines();
+    }
+
+    public static function industry(): OracleGroup
+    {
+        return self::need()->industry();
+    }
+
+    public static function sky(): OracleGroup
+    {
+        return self::need()->sky();
+    }
+
+    public static function almanac(): OracleGroup
+    {
+        return self::need()->almanac();
+    }
+
+    public static function cards(): OracleGroup
+    {
+        return self::need()->cards();
+    }
+
+    public static function craft(): OracleGroup
+    {
+        return self::need()->craft();
     }
 
     public static function flush(): bool

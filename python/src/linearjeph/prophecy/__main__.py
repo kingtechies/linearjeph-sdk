@@ -1,6 +1,8 @@
 """python -m linearjeph.prophecy scan [dir] [--send] [--json] [--out file]
 python -m linearjeph.prophecy import <events|customers> <file.csv|file.json>
-Keys: LINEARJEPH_INGEST_KEY (scan --send), LINEARJEPH_SECRET_KEY (import). Endpoint: LINEARJEPH_ENDPOINT (default https://linearjeph.cc)."""
+python -m linearjeph.prophecy oracle <tool> [--input file.json|-] [--save] [--json]   (plain words; --json for all of it)
+python -m linearjeph.prophecy oracle tools [--json]                                  (list the tools, no key needed)
+Keys: LINEARJEPH_INGEST_KEY (scan --send), LINEARJEPH_SECRET_KEY (import, oracle). Endpoint: LINEARJEPH_ENDPOINT (default https://linearjeph.cc)."""
 import csv
 import io
 import json
@@ -8,7 +10,7 @@ import os
 import sys
 import time
 
-from . import ProphecyError, import_history, init, scan, send_manifest
+from . import ProphecyError, import_history, init, oracle, oracle_tools, scan, send_manifest
 
 USAGE = __doc__
 
@@ -21,8 +23,76 @@ def load_rows(path, kind):
     return j if isinstance(j, list) else (j.get(kind) or j.get("rows") or [])
 
 
+def read_input(source):
+    if source == "-":
+        text = sys.stdin.read()
+    else:
+        with io.open(source, "r", encoding="utf-8-sig") as f:
+            text = f.read()
+    try:
+        return json.loads(text.lstrip("\ufeff"))
+    except ValueError:  # the input may hold personal details: never quote it
+        raise ValueError("the input is not valid JSON") from None
+
+
+def plain_text(r):
+    """The plain-language block of a result; unknown fields are ignored."""
+    p = r.get("plain") or {}
+    parts = ["%s\n  %s" % (k, v) for k, v in (("What this is", p.get("what") or r.get("summary")), ("What it means for you", p.get("means")),
+                                             ("What to do next", p.get("next")), ("How far to trust it", p.get("trust") or r.get("note"))) if v]
+    words = ["  %s: %s" % (w["term"], w.get("meaning", "")) for w in p.get("words") or [] if isinstance(w, dict) and w.get("term")]
+    if words:
+        parts.append("Words used\n" + "\n".join(words))
+    if not parts:
+        return json.dumps(r, indent=2)
+    return "\n\n".join(([r["title"]] if r.get("title") else []) + parts)
+
+
+def oracle_command(rest):
+    """Arguments after "oracle"."""
+    source, tool, save, as_json = None, None, False, False
+    it = iter(rest)
+    for a in it:
+        if a == "--input":
+            source = next(it, "")
+        elif a.startswith("--input="):
+            source = a[8:]
+        elif a == "--save":
+            save = True
+        elif a == "--json":
+            as_json = True
+        elif not a.startswith("--") and tool is None:
+            tool = a
+        else:  # never echo the argument: it may be pasted input
+            sys.stderr.write(USAGE + "\n")
+            return 2
+    if not tool or source == "":
+        sys.stderr.write(USAGE + "\n")
+        return 2
+    init()
+    try:
+        if tool == "tools":
+            c = oracle_tools()
+            print(json.dumps(c, indent=2) if as_json else "\n".join(
+                "%-26s %-10s %s" % (t.get("key", ""), t.get("basis", ""), t.get("title", "")) for t in c["tools"]))
+            return 0
+        r = oracle(tool, None if source is None else read_input(source), save=save)
+    except (ProphecyError, OSError, ValueError) as e:
+        sys.stderr.write("error: %s\n" % e)
+        return 1
+    if as_json or not isinstance(r, dict):
+        print(json.dumps(r, indent=2))
+    else:
+        print(plain_text(r))
+        if r.get("save_note"):
+            sys.stderr.write(r["save_note"] + "\n")
+    return 0
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["oracle"]:
+        return oracle_command(argv[1:])
     args = [a for a in argv if not a.startswith("--")]
     flag = lambda n: "--" + n in argv  # noqa: E731
     if not args or args[0] not in ("scan", "import"):

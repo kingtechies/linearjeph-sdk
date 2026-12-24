@@ -1,4 +1,4 @@
-/** LINEARJEPH Prophecy: growth-intelligence tracking, codebase scan, history import and report access. */
+/** LINEARJEPH Prophecy: growth-intelligence tracking, codebase scan, history import, report access and Oracle tools. */
 export const SDK_VERSION: string;
 
 export type ProphecyKind = "signup" | "login" | "active" | "feature" | "payment" | "refund" | "subscription" | "churn" | "pageview" | "request" | "error" | "custom";
@@ -98,6 +98,106 @@ export function refresh(): Promise<{ queued: boolean }>;
 export function live(): Promise<any>;
 /** Signed URL for an iframe in your own admin panel (ttl seconds, 60..86400, default 3600). */
 export function embedUrl(ttlSeconds?: number): Promise<string>;
+// ------------------------------------------------------------------ Oracle
+/** "evidence": your data or cited research. "framework": an established method applied to what you entered.
+ *  "tradition": symbolic, for reflection; it is not evidence and never changes the forecast. */
+export type OracleBasis = "evidence" | "framework" | "tradition";
+/** Field names are the server's (see oracleTools()). Date objects are converted to the format each field takes. */
+export type OracleInput = Record<string, unknown>;
+export interface OracleOptions {
+  /** Keep the result in the project history. Default false. */
+  save?: boolean;
+  /** With save: sent as Idempotency-Key. A random one is made per call and reused by its retries. */
+  idempotencyKey?: string;
+}
+export interface OracleSection {
+  title: string;
+  kind: "text" | "list" | "table" | "scores" | "timeline" | "cards" | "wheel" | "checklist" | "stats";
+  /** Shape depends on kind. */
+  data: any;
+  note?: string;
+}
+/** The result in everyday words, for someone with no business or technical training. */
+export interface OraclePlain {
+  what: string;
+  means: string;
+  next: string;
+  /** How far to rely on the result. */
+  trust: string;
+  words: { term: string; meaning: string }[];
+}
+/** Within version 1.x fields and tools are only added, never renamed or removed. Ignore fields you do not know. */
+export interface OracleResult {
+  tool: string;
+  title: string;
+  basis: OracleBasis;
+  /** One sentence on how much weight to put on this result. Show it with the result. */
+  note: string;
+  version: string;
+  summary: string;
+  sections: OracleSection[];
+  actions: { do: string; why: string; when?: string }[];
+  sources: { title: string; url: string }[];
+  confidence: "" | "low" | "medium" | "high";
+  /** What the tool could not know. */
+  limits: string[];
+  /** Compact machine-readable values. */
+  data: Record<string, any>;
+  plain?: OraclePlain;
+  /** Set when save was asked for and the result was stored. */
+  saved?: { id: string; created_at: string } | null;
+  /** Why a requested save was refused (for example birth details). */
+  save_note?: string;
+}
+export interface OracleParam {
+  name: string; kind: string; label: string; required: boolean;
+  default?: unknown; choices?: { value: any; label: string }[]; max?: number; min?: number; help?: string; fields?: OracleParam[];
+}
+export interface OracleToolInfo { key: string; title: string; blurb: string; group: string; basis: OracleBasis; tradition?: string; params: OracleParam[]; example: OracleInput }
+export interface OracleCatalogue { version: string; groups: { key: string; label: string }[]; tools: OracleToolInfo[] }
+export type OracleHelper = (input?: OracleInput, options?: OracleOptions) => Promise<OracleResult>;
+
+/** Run any Oracle tool by key, including tools added after this SDK was released. Secret key, server side only. */
+export function oracle(tool: string, input?: OracleInput, options?: OracleOptions): Promise<OracleResult>;
+/** The tool catalogue. No key needed. */
+export function oracleTools(): Promise<OracleCatalogue>;
+/** Ask in everyday words, or pick a topic (a key from start.topics). One of question or topic is needed. Shortcut for oracle("start.ask"). */
+export function ask(question?: string, traditions?: string[], topic?: string): Promise<OracleResult>;
+export const start: { ask: OracleHelper; topics: OracleHelper; explainReport: OracleHelper; glossary: OracleHelper; vision: OracleHelper; brief: OracleHelper; connect: OracleHelper; seer: OracleHelper; };
+/** Quantum algorithms, simulated on our servers. */
+export const quantum: { futures: OracleHelper; choose: OracleHelper; search: OracleHelper; cycles: OracleHelper; circuit: OracleHelper; links: OracleHelper; similarDays: OracleHelper; mind: OracleHelper; learn: OracleHelper; entangle: OracleHelper; };
+/** Physics of business. */
+export const physics: { momentum: OracleHelper; waves: OracleHelper; cooling: OracleHelper; aftershocks: OracleHelper; tipping: OracleHelper; futures: OracleHelper; spread: OracleHelper; gravity: OracleHelper; flow: OracleHelper; equilibrium: OracleHelper; entropy: OracleHelper; magnet: OracleHelper; };
+export const patterns: { find: OracleHelper; relations: OracleHelper; sequences: OracleHelper; baskets: OracleHelper; anomaly: OracleHelper; skyTest: OracleHelper; myReport: OracleHelper; };
+export const learn: { segments: OracleHelper; predict: OracleHelper; drivers: OracleHelper; nextBest: OracleHelper; paymentsWatch: OracleHelper; };
+export const craft: { geomancy: OracleHelper; ifa: OracleHelper; dream: OracleHelper; wheel: OracleHelper; elements: OracleHelper; spellbook: OracleHelper; coloursHerbsStones: OracleHelper; traditions: OracleHelper; practice: OracleHelper; compare: OracleHelper; love: OracleHelper; space: OracleHelper; };
+export const faith: { scripture: OracleHelper; discern: OracleHelper; calendar: OracleHelper; stewardship: OracleHelper; prayerAndReflection: OracleHelper; ethicsCheck: OracleHelper; };
+export const sky: { businessChart: OracleHelper; forecast: OracleHelper; timing: OracleHelper; partners: OracleHelper; vedic: OracleHelper; chinese: OracleHelper; tonight: OracleHelper; events: OracleHelper; patterns: OracleHelper; lots: OracleHelper; returns: OracleHelper; progressions: OracleHelper; profections: OracleHelper; fixedStars: OracleHelper; horary: OracleHelper; electional: OracleHelper; relationship: OracleHelper; vedicDeep: OracleHelper; bazi: OracleHelper; nineStarKi: OracleHelper; relocation: OracleHelper; };
+export const almanac: { today: OracleHelper; planetaryHours: OracleHelper; moonPlan: OracleHelper; ritual: OracleHelper; };
+export const cards: { tarot: OracleHelper; iching: OracleHelper; runes: OracleHelper; numerology: OracleHelper; nameCompare: OracleHelper; intuition: OracleHelper; };
+export const mind: { message: OracleHelper; customer: OracleHelper; pricing: OracleHelper; churn: OracleHelper; journey: OracleHelper; founderBias: OracleHelper; negotiation: OracleHelper; interests: OracleHelper; };
+export const seo: { page: OracleHelper; keywords: OracleHelper; topicalMap: OracleHelper; aiAnswers: OracleHelper; brief: OracleHelper; decay: OracleHelper; opportunity: OracleHelper; schema: OracleHelper; };
+export const decide: { choice: OracleHelper; simulate: OracleHelper; premortem: OracleHelper; priceChange: OracleHelper; runway: OracleHelper; experiment: OracleHelper; priorities: OracleHelper; council: OracleHelper; forecast: OracleHelper; commit: OracleHelper; review: OracleHelper; };
+export const machines: { fleet: OracleHelper; failure: OracleHelper; maintenance: OracleHelper; sensor: OracleHelper; oee: OracleHelper; yield: OracleHelper; robotics: OracleHelper; unitCost: OracleHelper; supply: OracleHelper; warranty: OracleHelper; rollout: OracleHelper; };
+export const industry: { playbook: OracleHelper; lifeStage: OracleHelper; risks: OracleHelper; metrics: OracleHelper; unitEconomics: OracleHelper; };
+// ------------------------------------------------------------------ Decision log
+export type DecisionStatus = "open" | "due" | "reviewed" | "dropped";
+export interface Decision {
+  id: number; title: string; metric: string; metric_label: string; unit: string;
+  baseline: number | null; low: number | null; likely: number | null; high: number | null; probability: number | null; kill_value: number | null;
+  review_on: string; status: DecisionStatus; actual: number | null;
+  /** {} until reviewed. */
+  outcome: { verdict?: string; in_range?: boolean; beyond_noise?: boolean; error?: number; brier?: number; summary?: string; plain?: string | OraclePlain; source?: string; reviewed_at?: string };
+  note: string; created_at: string;
+}
+export interface NewDecision {
+  title: string; metric: string; low: number; likely: number; high: number;
+  baseline?: number; review_on?: Date | string; probability?: number; kill_value?: number; note?: string;
+}
+export interface DecisionChanges { actual?: number; status?: "open" | "dropped" | "reviewed"; review_on?: Date | string; note?: string }
+export function decisions(status?: DecisionStatus): Promise<{ decisions: Decision[]; max: number }>;
+export function createDecision(decision: NewDecision, options?: { idempotencyKey?: string }): Promise<{ decision: Decision; /** Absent when an idempotencyKey was replayed. */ result?: OracleResult }>;
+export function updateDecision(id: number, changes: DecisionChanges): Promise<{ decision: Decision }>;
 export function flush(timeoutMs?: number): Promise<boolean>;
 export function close(timeoutMs?: number): Promise<boolean>;
 export function normalizePath(path: string): string;
@@ -106,7 +206,8 @@ declare const prophecy: {
   SDK_VERSION: string; init: typeof init; track: typeof track; feature: typeof feature; signup: typeof signup; payment: typeof payment;
   subscription: typeof subscription; churn: typeof churn; identify: typeof identify; middleware: typeof middleware;
   nextMiddleware: typeof nextMiddleware; scan: typeof scan; sendManifest: typeof sendManifest; importHistory: typeof importHistory;
-  report: typeof report; refresh: typeof refresh; live: typeof live; embedUrl: typeof embedUrl; flush: typeof flush; close: typeof close;
+  report: typeof report; refresh: typeof refresh; live: typeof live; embedUrl: typeof embedUrl; oracle: typeof oracle; oracleTools: typeof oracleTools; ask: typeof ask; decisions: typeof decisions; createDecision: typeof createDecision; updateDecision: typeof updateDecision;
+  start: typeof start; quantum: typeof quantum; physics: typeof physics; patterns: typeof patterns; learn: typeof learn; craft: typeof craft; faith: typeof faith; sky: typeof sky; almanac: typeof almanac; cards: typeof cards; mind: typeof mind; seo: typeof seo; decide: typeof decide; industry: typeof industry; machines: typeof machines; flush: typeof flush; close: typeof close;
   normalizePath: typeof normalizePath;
 };
 export default prophecy;

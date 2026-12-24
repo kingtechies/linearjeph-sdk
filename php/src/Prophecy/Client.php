@@ -10,7 +10,7 @@ namespace Linearjeph\Prophecy;
  */
 final class Client
 {
-    public const VERSION = '1.6.0';
+    public const VERSION = '1.7.0';
     public const DEFAULT_ENDPOINT = 'https://linearjeph.cc';
     private const KINDS = ['signup', 'login', 'active', 'feature', 'payment', 'refund', 'subscription', 'churn', 'pageview', 'request', 'error', 'custom'];
 
@@ -276,7 +276,7 @@ final class Client
      * @return array{0:int,1:string} status and body. Retries network errors, 429 and 5xx with exponential backoff.
      * @throws ProphecyException when every attempt failed or the server answered 4xx
      */
-    private function request(string $method, string $path, ?array $body, bool $secret): array
+    private function request(string $method, string $path, array|object|null $body, bool $secret, bool $oracle = false, ?string $key = null): array
     {
         $json = $body === null ? null : json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION);
         if ($body !== null && $json === false) {
@@ -286,9 +286,12 @@ final class Client
             'User-Agent' => 'linearjeph-prophecy-php/' . self::VERSION,
             'Accept' => 'application/json',
         ];
+        if ($key !== null) {
+            $headers['Idempotency-Key'] = $key;
+        }
         if ($secret) {
             $headers['Authorization'] = 'Bearer ' . $this->secretKey;
-        } else {
+        } elseif ($path !== self::ORACLE_TOOLS_PATH) { // the tool catalogue is public: no key is sent
             $headers['X-LJ-Key'] = $this->ingestKey;
         }
         $last = null;
@@ -307,11 +310,14 @@ final class Client
                 continue;
             }
             if ($status === 429 || $status >= 500) {
-                $last = new ProphecyException("HTTP $status " . substr($resp, 0, 200), $status, (int) ($rh['retry-after'] ?? 0));
+                $after = (int) ($rh['retry-after'] ?? 0);
+                $last = $oracle ? self::oracleError($status, $resp, $after)
+                    : new ProphecyException("HTTP $status " . substr($resp, 0, 200), $status, $after);
                 continue;
             }
             if ($status >= 400) {
-                throw new ProphecyException("HTTP $status " . substr($resp, 0, 200), $status);
+                throw $oracle ? self::oracleError($status, $resp, 0)
+                    : new ProphecyException("HTTP $status " . substr($resp, 0, 200), $status);
             }
             return [$status, $resp];
         }
@@ -420,6 +426,145 @@ final class Client
             $post($batch);
         }
         return $res;
+    }
+
+    // ---- oracle (secret key, server side only) ----------------------------------------------------------------
+
+    private const ORACLE_TOOLS_PATH = '/api/v1/prophecy/oracle/tools';
+
+    /**
+     * Run any oracle tool. DateTimeInterface values are converted for you; wrap a day in OracleDate.
+     *
+     * @param array<string,mixed>|object $input
+     */
+    public function oracle(string $tool, array|object $input = [], bool $save = false, ?string $idempotencyKey = null): OracleResult
+    {
+        if ($this->secretKey === '') {
+            throw new ProphecyException('secretKey is required for this call (server side only)');
+        }
+        $wire = self::wire($input);
+        $body = ['tool' => $tool, 'input' => $wire === [] ? new \stdClass() : $wire];
+        if ($save) {
+            $body['save'] = true;
+        }
+        return new OracleResult($this->oracleCall('POST', '/api/v1/prophecy/sdk/oracle', $body, true, $save ? self::idempotencyKey($idempotencyKey) : null));
+    }
+
+    /** A question in everyday words. The answer suggests the tools to use, or asks what you mean. */
+    public function ask(?string $question = null, ?array $traditions = null, bool $save = false, ?string $idempotencyKey = null, ?string $topic = null): OracleResult
+    {
+        // Give a question, or a topic (a key from start.topics).
+        $input = array_filter(['question' => $question, 'topic' => $topic], static fn (?string $v): bool => $v !== null && $v !== '')
+            + ($traditions ? ['traditions' => array_values($traditions)] : []);
+        return $this->oracle('start.ask', $input, $save, $idempotencyKey);
+    }
+
+    /** The decision log: ['decisions' => [...], 'max' => 500]. $status: open, due, reviewed or dropped. */
+    public function decisions(?string $status = null): array
+    {
+        return $this->decisionCall('GET', $status ? '?status=' . rawurlencode($status) : '', null);
+    }
+
+    /**
+     * Save a forecast to check later: ['decision' => ..., 'result' => ...]. Fields: title, metric, low, likely, high and
+     * optionally baseline, review_on (a day), probability (0-1), kill_value, note. A random Idempotency-Key is reused on
+     * retries; pass your own to make your repeats safe too.
+     */
+    public function createDecision(array $decision, ?string $idempotencyKey = null): array
+    {
+        return $this->decisionCall('POST', '', $decision, self::idempotencyKey($idempotencyKey));
+    }
+
+    /** Changes: actual, status (open, dropped, reviewed), review_on, note. Returns ['decision' => ...]. */
+    public function updateDecision(int $id, array $changes): array
+    {
+        if ($id < 1) {
+            throw new ProphecyException('decision id must be a positive whole number');
+        }
+        return $this->decisionCall('PATCH', "/$id", $changes);
+    }
+
+    private function decisionCall(string $method, string $suffix, ?array $fields, ?string $key = null): array
+    {
+        if ($this->secretKey === '') {
+            throw new ProphecyException('secretKey is required for this call (server side only)');
+        }
+        if ($fields !== null) {
+            if (($fields['review_on'] ?? null) instanceof \DateTimeInterface) {
+                $fields['review_on'] = new OracleDate($fields['review_on']); // a day, not a date and time
+            }
+            $fields = $fields === [] ? new \stdClass() : self::wire($fields);
+        }
+        return $this->oracleCall($method, '/api/v1/prophecy/sdk/decisions' . $suffix, $fields, true, $key);
+    }
+
+    private static function idempotencyKey(?string $own): string
+    {
+        if ($own === null) {
+            return bin2hex(random_bytes(16));
+        }
+        if (!preg_match('/^[\x21-\x7e]{1,200}$/D', $own)) {
+            throw new ProphecyException('idempotencyKey must be 1 to 200 printable characters without spaces');
+        }
+        return $own;
+    }
+
+    /** The public tool catalogue: ['version' => ..., 'groups' => [...], 'tools' => [...]]. */
+    public function oracleTools(): array
+    {
+        return $this->oracleCall('GET', self::ORACLE_TOOLS_PATH, null, false);
+    }
+
+    public function start(): OracleGroup { return new OracleGroup($this, 'start'); }
+    public function quantum(): OracleGroup { return new OracleGroup($this, 'quantum'); }
+    public function physics(): OracleGroup { return new OracleGroup($this, 'physics'); }
+    public function decide(): OracleGroup { return new OracleGroup($this, 'decide'); }
+    public function patterns(): OracleGroup { return new OracleGroup($this, 'patterns'); }
+    public function learn(): OracleGroup { return new OracleGroup($this, 'learn'); }
+    public function mind(): OracleGroup { return new OracleGroup($this, 'mind'); }
+    public function seo(): OracleGroup { return new OracleGroup($this, 'seo'); }
+    public function machines(): OracleGroup { return new OracleGroup($this, 'machines'); }
+    public function industry(): OracleGroup { return new OracleGroup($this, 'industry'); }
+    public function sky(): OracleGroup { return new OracleGroup($this, 'sky'); }
+    public function almanac(): OracleGroup { return new OracleGroup($this, 'almanac'); }
+    public function cards(): OracleGroup { return new OracleGroup($this, 'cards'); }
+    public function faith(): OracleGroup { return new OracleGroup($this, 'faith'); }
+    public function craft(): OracleGroup { return new OracleGroup($this, 'craft'); }
+
+    private function oracleCall(string $method, string $path, array|object|null $body, bool $secret, ?string $key = null): array
+    {
+        [, $resp] = $this->request($method, $path, $body, $secret, true, $key);
+        $data = json_decode($resp, true);
+        if (!is_array($data) || !str_starts_with(ltrim($resp), '{')) {
+            throw new ProphecyException('invalid response from the server');
+        }
+        return $data;
+    }
+
+    private static function wire(mixed $v): mixed
+    {
+        if ($v instanceof \DateTimeInterface) {
+            return $v->format('Y-m-d\TH:i:sP');
+        }
+        if (is_array($v)) {
+            return array_map(self::wire(...), $v);
+        }
+        if ($v instanceof \stdClass) {
+            return (object) array_map(self::wire(...), (array) $v);
+        }
+        return $v;
+    }
+
+    /** Only the server's own message is shown: a raw error body could repeat the input. */
+    private static function oracleError(int $status, string $resp, int $retryAfter): ProphecyException
+    {
+        $data = json_decode($resp, true);
+        $data = is_array($data) ? $data : [];
+        $err = $data['error'] ?? null;
+        $code = is_array($err) ? (string) ($err['code'] ?? '') : '';
+        $msg = is_array($err) ? ($err['message'] ?? null) : $err;
+        $msg ??= $data['message'] ?? $data['detail'] ?? null;
+        return new ProphecyException("HTTP $status" . (is_string($msg) ? ": $msg" : ''), $status, $retryAfter, null, $code);
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------

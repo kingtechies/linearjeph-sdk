@@ -6,6 +6,8 @@ namespace Linearjeph\Prophecy;
 /**
  * prophecy scan [dir] [--send]
  * prophecy import <events|customers> <file.csv|file.json>
+ * prophecy oracle tools [--json]
+ * prophecy oracle <tool> [--input file.json|-] [--save] [--json]
  * Keys: LINEARJEPH_INGEST_KEY, LINEARJEPH_SECRET_KEY, LINEARJEPH_ENDPOINT.
  */
 final class Cli
@@ -13,11 +15,14 @@ final class Cli
     private const TOP = ['ts', 'uid', 'name', 'kind', 'feature', 'amount', 'currency', 'id', 'signup_at', 'plan', 'mrr', 'country', 'channel'];
 
     /** @param list<string> $args arguments after the script name */
-    public static function run(array $args, $out = null, $err = null): int
+    public static function run(array $args, $out = null, $err = null, $in = null): int
     {
         $out ??= STDOUT;
         $err ??= STDERR;
         $cmd = $args[0] ?? '';
+        if ($cmd === 'oracle') {
+            return self::oracle(array_slice($args, 1), $out, $err, $in ?? STDIN);
+        }
         if ($cmd === 'scan') {
             $dir = '.';
             $send = false;
@@ -59,8 +64,76 @@ final class Cli
                 return 1;
             }
         }
-        fwrite($err, "usage: prophecy scan [dir] [--send]\n       prophecy import <events|customers> <file.csv|file.json>\n");
+        fwrite($err, "usage: prophecy scan [dir] [--send]\n       prophecy import <events|customers> <file.csv|file.json>\n       prophecy oracle tools|<tool> [--input file.json|-] [--save] [--json]\n");
         return 2;
+    }
+
+    /** @param list<string> $args */
+    private static function oracle(array $args, $out, $err, $in): int
+    {
+        $tool = $file = null;
+        $json = $save = $bad = false;
+        for ($i = 0; $i < count($args); $i++) {
+            $a = $args[$i];
+            if ($a === '--json') {
+                $json = true;
+            } elseif ($a === '--save') {
+                $save = true;
+            } elseif ($a === '--input' && isset($args[$i + 1])) {
+                $file = $args[++$i];
+            } elseif ($tool === null && !str_starts_with($a, '-')) {
+                $tool = $a;
+            } else {
+                $bad = true;
+            }
+        }
+        if ($bad || $tool === null) {
+            fwrite($err, "usage: prophecy oracle tools [--json]\n       prophecy oracle <tool> [--input file.json|-] [--save] [--json]\n");
+            return 2;
+        }
+        $pretty = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+        try {
+            if ($tool === 'tools') {
+                $cat = self::client()->oracleTools();
+                if ($json) {
+                    fwrite($out, json_encode($cat, $pretty) . "\n");
+                    return 0;
+                }
+                foreach ($cat['tools'] ?? [] as $t) {
+                    fwrite($out, sprintf("%-24s %-10s %s\n", $t['key'] ?? '', $t['basis'] ?? '', $t['title'] ?? ''));
+                }
+                return 0;
+            }
+            $input = new \stdClass();
+            if ($file !== null) {
+                $text = $file === '-' ? stream_get_contents($in) : (is_file($file) ? file_get_contents($file) : false);
+                if ($text === false) {
+                    throw new ProphecyException("cannot read $file");
+                }
+                $input = json_decode($text); // objects stay objects, so {} is not turned into []
+                if (!$input instanceof \stdClass) {
+                    fwrite($err, "input is not a JSON object\n");
+                    return 1;
+                }
+            }
+            $res = self::client()->oracle($tool, $input, $save);
+            $p = $res->plain;
+            if ($json || $p === null) {
+                fwrite($out, json_encode($res->raw, $pretty) . "\n");
+                return 0;
+            }
+            fwrite($out, "{$res->title}\n\nWhat this is: {$p->what}\nWhat it means: {$p->means}\nWhat to do next: {$p->next}\nHow far to rely on it: {$p->trust}\n");
+            if ($p->words) {
+                fwrite($out, "\nWords used:\n");
+                foreach ($p->words as $w) {
+                    fwrite($out, '  ' . ($w['term'] ?? '') . ': ' . ($w['meaning'] ?? '') . "\n");
+                }
+            }
+            return 0;
+        } catch (\Throwable $e) {
+            fwrite($err, 'oracle failed: ' . $e->getMessage() . "\n");
+            return 1;
+        }
     }
 
     private static function client(): Client

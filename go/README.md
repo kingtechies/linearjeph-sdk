@@ -22,6 +22,34 @@ Full documentation: `docs/sdk/go.md` in the repository, or https://linearjeph.cc
 
 ## Prophecy (growth intelligence)
 
+### Ask in your own words
+
+Type a question the way you would say it out loud. You do not need to know any business or technical words. The answer comes in everyday language: what it is, what it means, what to do next and how far to rely on it.
+
+```go
+p, _ := prophecy.New(prophecy.Options{SecretKey: os.Getenv("LINEARJEPH_SECRET_KEY")}) // server side only
+res, err := p.Ask(ctx, "Should I raise my price?")
+if err == nil && res.Plain != nil {
+	fmt.Println(res.Plain.Means, res.Plain.Next, res.Plain.Trust)
+}
+```
+
+Any tool: `p.Oracle(ctx, "decide.runway", input, prophecy.OracleOptions{Save: true})`; the list: `p.OracleTools(ctx)`. Helpers are grouped as `start`, `quantum`, `physics`, `decide`, `patterns`, `learn`, `mind`, `seo`, `machines`, `industry`, `sky`, `almanac`, `cards`, `craft`, `faith`, for example `p.Decide().Choice(ctx, input)`. A `time.Time` in a map or list is sent as date and time; use `prophecy.DateOf(t)` for a day. Refusals are `*prophecy.APIError` (`Status`, `Code`, `Message`) and never contain your key or input. The command is `go run github.com/kingtechies/linearjeph-sdk/go/prophecy/cmd/prophecy oracle ...`.
+
+Command line (needs `LINEARJEPH_SECRET_KEY`). It prints the plain explanation; add `--json` for the full result:
+
+    echo '{"question":"Should I raise my price?"}' | prophecy oracle start.ask --input -
+    prophecy oracle tools
+    prophecy oracle decide.choice --input choice.json --json
+
+Decision log (saved forecasts checked against what happened): `p.Decisions(ctx, status)`, `p.CreateDecision(ctx, fields)`, `p.UpdateDecision(ctx, id, changes)`; traditions go in `prophecy.OracleOptions{Traditions: ...}` and your own key in `IdempotencyKey`. Saved writes carry an `Idempotency-Key` (1 to 200 printable characters without spaces; a random one unless you pass your own) that retries reuse; the same key with different content is refused with 409 `idempotency_conflict`.
+
+`ask` also takes an optional list of traditions it may suggest from (none means business tools only). That choice can reveal religion, so do not store or log it. In place of a question, pass a topic key from `start.topics`: `Ask(ctx, "", prophecy.OracleOptions{Topic: "runway"})`.
+
+Compatibility promise: every result carries a `version`. Within result version 1.x, fields and tools are only added, never renamed or removed. This SDK ignores fields it does not know, and the whole answer stays available in `res.Raw`, so a new field or tool works without an upgrade.
+
+Astrology, tarot and craft tools are traditions for reflection, not evidence. Before sending rows that point to people (learning, pattern and payment tools), replace names, emails and account numbers with a hash (`prophecy.HashUID`) and leave out anything you do not need. A plain hash of a guessable value can be reversed, so add a secret of your own before hashing.
+
 Package `github.com/kingtechies/linearjeph-sdk/go/prophecy` tracks users, payments, features and API requests, scans your codebase locally into a manifest (never source code, env values or secrets), imports history and fetches the projection report. Standard library only.
 
 ```go

@@ -115,7 +115,7 @@ $e = $reqs[0]['body']['events'][0];
 eq('uid hashed sha256', $e['uid'], hash('sha256', 'user-1'));
 eq('default kind', $e['kind'], 'custom');
 check('ts iso8601 ms', (bool) preg_match('~^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$~', $e['ts']), $e['ts']);
-check('user agent', str_starts_with((string) $reqs[0]['user_agent'], 'linearjeph-prophecy-php/1.6.0'));
+check('user agent', str_starts_with((string) $reqs[0]['user_agent'], 'linearjeph-prophecy-php/1.7.0'));
 
 section('auto flush at batch size');
 reset_capture();
@@ -455,6 +455,7 @@ $rm($base);
 
 require __DIR__ . '/products_test.php';
 require __DIR__ . '/vectors_v2_test.php';
+require __DIR__ . '/oracle_test.php';
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

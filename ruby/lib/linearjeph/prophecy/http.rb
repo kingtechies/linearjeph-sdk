@@ -20,7 +20,7 @@ module Linearjeph
           headers["Content-Encoding"] = "gzip"
           headers["Content-Type"] = "application/json"
         end
-        klass = method == "GET" ? Net::HTTP::Get : Net::HTTP::Post
+        klass = { "GET" => Net::HTTP::Get, "PATCH" => Net::HTTP::Patch }.fetch(method, Net::HTTP::Post)
         req = klass.new(uri.request_uri, headers)
         req.body = payload if payload
         http = Net::HTTP.new(uri.host, uri.port)

@@ -20,7 +20,6 @@ Gem::Specification.new do |s|
     "source_code_uri" => "https://github.com/kingtechies/linearjeph-sdk/tree/main/ruby",
     "bug_tracker_uri" => "https://github.com/kingtechies/linearjeph-sdk/issues",
     "changelog_uri" => "https://github.com/kingtechies/linearjeph-sdk/blob/main/ruby/CHANGELOG.md",
-    "rubygems_mfa_required" => "true",
   }
   s.files       = Dir["lib/**/*.rb", "exe/*", "LICENSE", "README.md", "CHANGELOG.md"]
   s.bindir      = "exe"

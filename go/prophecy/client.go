@@ -26,7 +26,7 @@ import (
 )
 
 // Version is the SDK version.
-const Version = "1.6.0"
+const Version = "1.7.0"
 
 // DefaultEndpoint is used when Options.Endpoint is empty.
 const DefaultEndpoint = "https://linearjeph.cc"
@@ -543,7 +543,7 @@ func (c *Client) Close(timeout time.Duration) bool {
 }
 
 // do performs a request with gzip and retries. secret selects Authorization: Bearer instead of X-LJ-Key.
-func (c *Client) do(ctx context.Context, method, path string, body any, secret bool) (int, []byte, error) {
+func (c *Client) do(ctx context.Context, method, path string, body any, secret bool, idempotencyKey ...string) (int, []byte, error) {
 	var payload []byte
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -585,13 +585,16 @@ func (c *Client) do(ctx context.Context, method, path string, body any, secret b
 		}
 		req.Header.Set("User-Agent", "linearjeph-prophecy-go/"+Version)
 		req.Header.Set("Accept", "application/json")
+		if len(idempotencyKey) > 0 && idempotencyKey[0] != "" {
+			req.Header.Set("Idempotency-Key", idempotencyKey[0])
+		}
 		if payload != nil {
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Content-Encoding", "gzip")
 		}
 		if secret {
 			req.Header.Set("Authorization", "Bearer "+c.o.SecretKey)
-		} else {
+		} else if path != oracleToolsPath { // the tool catalogue is public: no key is sent
 			req.Header.Set("X-LJ-Key", c.o.IngestKey)
 		}
 		resp, err := c.httpc.Do(req)
@@ -608,11 +611,11 @@ func (c *Client) do(ctx context.Context, method, path string, body any, secret b
 			if s, e := strconv.Atoi(resp.Header.Get("Retry-After")); e == nil {
 				ra = time.Duration(s) * time.Second
 			}
-			lastErr = &httpError{status: resp.StatusCode, body: trim(data), retryAfter: ra}
+			lastErr = &httpError{status: resp.StatusCode, body: trim(data), raw: data, retryAfter: ra}
 			continue
 		}
 		if resp.StatusCode >= 400 {
-			return resp.StatusCode, data, &httpError{status: resp.StatusCode, body: trim(data)}
+			return resp.StatusCode, data, &httpError{status: resp.StatusCode, body: trim(data), raw: data}
 		}
 		return resp.StatusCode, data, nil
 	}
@@ -622,6 +625,7 @@ func (c *Client) do(ctx context.Context, method, path string, body any, secret b
 type httpError struct {
 	status     int
 	body       string
+	raw        []byte
 	retryAfter time.Duration
 }
 

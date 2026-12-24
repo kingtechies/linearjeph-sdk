@@ -2,6 +2,8 @@
 //
 //	prophecy scan [dir] [--send]
 //	prophecy import <events|customers> <file.csv|file.json>
+//	prophecy oracle tools [--json]
+//	prophecy oracle <tool> [--input file.json|-] [--save] [--json]
 //
 // Keys come from LINEARJEPH_INGEST_KEY, LINEARJEPH_SECRET_KEY and LINEARJEPH_ENDPOINT.
 package main
@@ -21,6 +23,8 @@ import (
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
+var stdin io.Reader = os.Stdin
+
 func client() (*prophecy.Client, error) {
 	return prophecy.New(prophecy.Options{
 		IngestKey: os.Getenv("LINEARJEPH_INGEST_KEY"),
@@ -30,7 +34,7 @@ func client() (*prophecy.Client, error) {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: prophecy scan [dir] [--send]\n       prophecy import <events|customers> <file.csv|file.json>")
+	fmt.Fprintln(w, "usage: prophecy scan [dir] [--send]\n       prophecy import <events|customers> <file.csv|file.json>\n       prophecy oracle tools|<tool> [--input file.json|-] [--save] [--json]")
 }
 
 func run(args []string, out, errw io.Writer) int {
@@ -39,6 +43,8 @@ func run(args []string, out, errw io.Writer) int {
 		return 2
 	}
 	switch args[0] {
+	case "oracle":
+		return oracle(args[1:], stdin, out, errw)
 	case "scan":
 		dir, send := ".", false
 		for _, a := range args[1:] {

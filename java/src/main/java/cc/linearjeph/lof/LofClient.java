@@ -24,7 +24,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class LofClient {
     public static final String DEFAULT_BASE_URL = "https://linearjeph.cc";
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "1.2.0";
 
     private final String apiKey;
     private final String baseUrl;

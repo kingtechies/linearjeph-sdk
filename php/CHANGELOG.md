@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
+
+Prophecy Oracle. New methods on `Prophecy\Client`. The catalogue holds 134 tools for forecasting, decisions, patterns in your own data, customer psychology, search, industry playbooks, machines and robots, and the traditions a business chooses to use.
+
+- `ask` takes a plain question and answers in everyday words; `start`, `quantum`, `physics`, `decide`, `patterns`, `learn`, `mind`, `seo`, `industry`, `machines`, `sky`, `cards`, `faith` and `craft` call one tool each.
+- Any tool key in the live catalogue works, including keys added after this release.
+- Results can be saved and read later. An idempotency key makes a retried save count once.
+- `start.seer`: today's page from the Seer, which learns from the project's own sales every night: expected sales with a range, warnings, what to do this week, and how often it was right.
+- A decision log: record a decision and what you expect, then its result, and see how good your forecasts are.
+- Clear errors name the field to correct. Requests over the limit wait for the time the server asks for.
 
 Aligned with the shared vectors (`docs/lof/vectors-v2.json`, `vectors-v2-firewall.json`). Breaking wire changes: session token is `lofs1.<b64url {exp,iat,v}>.<mac>`, CSRF mac input is `lofcsrf1|sid|nonce` (18 byte nonce), request signing is one `LOF-Signature: t=<unix>,v1=<hex>` header (no nonce header; a `NonceStore` dedupes signatures). `JwtException::$reason` carries the stable `jwt_*` code. `Policy::decide()` ports the server evaluator (bans by route id, `allow`, lockdown, vpatch, money kill switch, report mode, `ai_agent_uas`); `Policy::globMatch()` follows the server glob. Bundle `allowlist` is still read as a fallback by `Policy::evaluate()`.
 
@@ -30,4 +39,5 @@ Adds the product API client `LinearJeph\Products\Client`: `fix`, `shield`, `ops`
 
 ## 1.2.0
 
-First release. Prophecy growth intelligence for PHP 8.1+: event, payment, subscription and feature tracking, request middleware (PSR-15 style and Laravel), a local codebase scanner (manifest only, never source code), history import, and report, refresh, live and embed calls. CLI: `bin/prophecy`.
+First release. Prophecy growth intelligence for PHP 8.1+: event, payment, subscription and feature tracking, request middleware (PSR-15 style and Laravel), a local codebase scanner (manifest only, never source code), history import, and report, refresh, live and embed calls. CLI: `bin/prophecy`. New groups `quantum` (quantum algorithms, simulated on our servers) and `physics` (physics of business), the `start.topics` list, and `ask` now also takes a `topic` in place of a question.
+

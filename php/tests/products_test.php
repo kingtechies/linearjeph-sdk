@@ -83,7 +83,7 @@ $ref = new LJ();
 eq('env key accepted', $ref instanceof LJ, true);
 putenv('LJ_API_KEY');
 putenv('LJ_BASE_URL');
-eq('version', LJ::VERSION, '1.6.0');
+eq('version', LJ::VERSION, '1.7.0');
 check('Linearjeph prefix also autoloads', class_exists('Linearjeph\Products\ApiError'));
 
 // headers + whoami
@@ -93,7 +93,7 @@ $who = $mk()->whoami();
 $r = $reqs()[0];
 eq('whoami name', $who['organization']['name'], 'Acme');
 eq('bearer header', $r['authorization'], "Bearer $fakeKey");
-eq('user agent', $r['user_agent'], 'linearjeph-php/1.6.0');
+eq('user agent', $r['user_agent'], 'linearjeph-php/1.7.0');
 
 // errors
 $reset();

@@ -574,7 +574,7 @@ impl Client {
                 .request(method, &url)
                 .set("Authorization", &format!("Bearer {}", self.api_key))
                 .set("Accept", "application/json")
-                .set("User-Agent", "linearjeph-lof-rust/1.1.0");
+                .set("User-Agent", "linearjeph-lof-rust/1.2.0");
             if let Some(k) = idem {
                 req = req.set("Idempotency-Key", k);
             }

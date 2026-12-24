@@ -1,10 +1,21 @@
 # Changelog
 
-## 1.6.0 (unreleased)
+## 1.7.0
+
+Prophecy Oracle. Call `prophecy.oracle(tool, input)` from a server, with types. The catalogue holds 134 tools for forecasting, decisions, patterns in your own data, customer psychology, search, industry playbooks, machines and robots, and the traditions a business chooses to use.
+
+- `ask` takes a plain question and answers in everyday words; `start`, `quantum`, `physics`, `decide`, `patterns`, `learn`, `mind`, `seo`, `industry`, `machines`, `sky`, `cards`, `faith` and `craft` call one tool each.
+- Any tool key in the live catalogue works, including keys added after this release.
+- Results can be saved and read later. An idempotency key makes a retried save count once.
+- `start.seer`: today's page from the Seer, which learns from the project's own sales every night: expected sales with a range, warnings, what to do this week, and how often it was right.
+- A decision log: record a decision and what you expect, then its result, and see how good your forecasts are.
+- Clear errors name the field to correct. Requests over the limit wait for the time the server asks for.
+
+## 1.6.0
 
 LOF v2, server side. New `client.lof` namespaces: `cases`, `reports` (`str`, `ctr`, `list`, `download`; calling `reports()` is still the v1 consortium call), `webhooks` (with a synchronous `verify`), `screen` and `screenLists`, `vault` (card numbers refused), `audit` (with a local `verifyChain`), `rules`, `bot` (`classify`, `verify`, `sitekeys`), `net` (`lookup`, `observe`, `graph`, `indicators`), `wall` (`routes`, `bans`, `blocks`, `bundle`, `createBundleKey`, `events`) and `ai` (`inspect`, `toolGuard`). New helpers on `@linearjeph/sdk/lof`: `jwt` (HS256, RS256, ES256, EdDSA with a mandatory algorithm allowlist, `kid` rotation, and refusal of `none`, alg/key confusion, `crit` and oversized tokens), `session`, `cookie` (`__Host-`), `refresh` (rotation with reuse detection and a pluggable store), `csrf`, `nonce`, `signRequest`, `headers.secure` (nonce CSP), `waf`, and `url.safeOutbound`, `safeFetch` and `safeRedirect`. Policy bundle client and local evaluator (`bundle`: HMAC over canonical JSON, ETag, 60 s cache, rollback refusal, section O order, ban list with allow-list precedence), and framework guards `guard.create()` -> `express()`, `fastify()`, `NestGuard`, `next()` plus `guard.hardenServer()`. Extras: `extras.idempotency`, `costBudget`, `securityTxt`, `signWebhook` / `sendWebhook`, `redact` / `redactingFormatter`. Zero dependencies. The `lof/` folder ships with the package.
 
-## 1.5.0 (unreleased)
+## 1.5.0
 
 Adds LOF (Layers of Fintech) for Nigerian fintech, importable as `@linearjeph/sdk/lof` (API key scope `lof`). Local helpers with no network: `tokenize`, `normalize` and `mask` for BVN, NIN, phone, email, account, device and IP (`lofh1_` tokens, so raw identifiers never leave your system); `money` in integer kobo (`parse`, `format`, `allocate`, `feeBps`, checked `add` and `sub`, BigInt, floats refused); `nuban.valid` and `nuban.checkDigit`; `crypto.hashPin` and `verifyPin` (scrypt, constant time), `verifyWebhook`, and AES-256-GCM `seal` and `open`. Server-side client `client.lof`: `assess`, `outcome`, `check`, `report`, `posture`, `ledgerSnapshot`, `sweep`, `policyGet`, `policyPut`, `overview`; it refuses to run in a browser, sends an `Idempotency-Key` on every write and retries 429 and 5xx. New CLI: `lj lof scan [dir] [--send] [--json] [--declare file.json]` builds the `lof.manifest/1` posture manifest from your code (counts, file names and line numbers only, never source) and `lj lof kobo-plan [dir] --dialect postgres|mysql` prints the expand, backfill, verify and contract migration for each float money column. The package version is now 1.5.0 together with LJ Cards below.
 
@@ -24,7 +35,7 @@ Adds Prophecy, the paid growth-intelligence module: `prophecy.init/track/feature
 
 ## 1.1.0
 
-Adds metrics, structured logs, tracing, cron check-ins, release and deploy markers and health checks. `monitor` now sends start, ok and fail check-ins with the run duration. Full notes: docs/sdk/CHANGELOG.md.
+Adds metrics, structured logs, tracing, cron check-ins, release and deploy markers and health checks. `monitor` now sends start, ok and fail check-ins with the run duration. Full notes: docs/sdk/CHANGELOG.md. New groups `quantum` (quantum algorithms, simulated on our servers) and `physics` (physics of business), the `start.topics` list, and `ask` now also takes a `topic` in place of a question.
 
 ## 1.0.0
 

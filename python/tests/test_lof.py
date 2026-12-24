@@ -218,7 +218,7 @@ def test_seal_without_cryptography_raises_import_hint(monkeypatch):
 def test_namespace_and_exports():
     c = linearjeph.Client(api_key=KEY)
     assert c.lof.__class__.__name__ == "LofApi" and linearjeph.lof is lof
-    assert linearjeph.__version__ == "1.6.0"
+    assert linearjeph.__version__ == "1.7.0"
 
 
 DECISION = {"assessment_id": "asm_1", "decision": "allow", "score": 120, "algorithm": "lof-lattice/1"}

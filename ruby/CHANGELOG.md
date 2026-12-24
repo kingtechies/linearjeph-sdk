@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0
+
+Prophecy Oracle. New methods on the Prophecy client. The catalogue holds 134 tools for forecasting, decisions, patterns in your own data, customer psychology, search, industry playbooks, machines and robots, and the traditions a business chooses to use.
+
+- `ask` takes a plain question and answers in everyday words; `start`, `quantum`, `physics`, `decide`, `patterns`, `learn`, `mind`, `seo`, `industry`, `machines`, `sky`, `cards`, `faith` and `craft` call one tool each.
+- Any tool key in the live catalogue works, including keys added after this release.
+- Results can be saved and read later. An idempotency key makes a retried save count once.
+- `start.seer`: today's page from the Seer, which learns from the project's own sales every night: expected sales with a range, warnings, what to do this week, and how often it was right.
+- A decision log: record a decision and what you expect, then its result, and see how good your forecasts are.
+- Clear errors name the field to correct. Requests over the limit wait for the time the server asks for.
+
 ## 1.6.0
 
 LOF v2. Client namespaces on `lj.lof`: `cases`, `reports` (STR/CTR drafts and downloads), `webhooks` (with `verify` for the `LOF-Signature` header), `screen` and `screen_lists`, `vault` (tokenize, detokenize, delete, stats, rotate; card numbers refused locally), `audit` (append, list, verify, export, and local `verify_chain`), `rules`, `bot`, `net`, `ai`. Breaking against the unreleased 1.5.0 build: `lj.lof.reports` is now the report-drafts namespace and your consortium reports are `lj.lof.consortium_reports`.
@@ -26,4 +37,5 @@ Adds the product API client `Linearjeph::Client` (also `LinearJeph::Client`): `f
 
 ## 1.2.0
 
-First release. Prophecy growth intelligence for Ruby 3.0+: event, payment, subscription and feature tracking, Rack middleware (Rails and Sinatra route templates), a local codebase scanner (manifest only, never source code), history import, and report, refresh, live and embed calls. CLI: `prophecy scan` and `prophecy import`.
+First release. Prophecy growth intelligence for Ruby 3.0+: event, payment, subscription and feature tracking, Rack middleware (Rails and Sinatra route templates), a local codebase scanner (manifest only, never source code), history import, and report, refresh, live and embed calls. CLI: `prophecy scan` and `prophecy import`. New groups `quantum` (quantum algorithms, simulated on our servers) and `physics` (physics of business), the `start.topics` list, and `ask` now also takes a `topic` in place of a question.
+

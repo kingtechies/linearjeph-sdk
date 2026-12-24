@@ -1,4 +1,4 @@
-"""LINEARJEPH Prophecy: growth-intelligence tracking, codebase scan, history import and report access.
+"""LINEARJEPH Prophecy: growth-intelligence tracking, codebase scan, history import, report access and Oracle tools.
 
 Standard library only. Tracking calls never raise into the host app (failures are swallowed and logged once), events go
 through a bounded in-memory queue (10,000) to one background daemon thread, batched every 2 s or 100 events, gzip
@@ -17,15 +17,20 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 
+from . import _oracle
+from ._oracle import Decision, OracleCatalogue, OracleInput, OraclePlain, OracleResult
 from .scanner import scan as _scan
 
 __all__ = ["init", "track", "feature", "signup", "payment", "subscription", "churn", "identify", "scan", "send_manifest",
            "import_history", "report", "refresh", "live", "embed_url", "flush", "close", "normalize_path", "ProphecyError",
-           "SDK_VERSION"]
+           "SDK_VERSION", "oracle", "oracle_tools", "ask", "start", "quantum", "physics", "patterns", "learn", "craft", "faith", "sky", "almanac", "cards", "mind", "seo", "decide",
+           "industry", "machines", "decisions", "create_decision", "update_decision", "Decision", "OracleCatalogue", "OracleInput", "OraclePlain", "OracleResult"]
 
-SDK_VERSION = "1.6.0"
+SDK_VERSION = "1.7.0"
 DEFAULT_ENDPOINT = "https://linearjeph.cc"
 P_EVENTS = "/ingest/v1/prophecy/events"
 P_IDENTIFY = "/ingest/v1/prophecy/identify"
@@ -35,6 +40,9 @@ A_REPORT = "/api/v1/prophecy/sdk/report"
 A_REFRESH = "/api/v1/prophecy/sdk/refresh"
 A_LIVE = "/api/v1/prophecy/sdk/live"
 A_EMBED = "/api/v1/prophecy/sdk/embed"
+A_ORACLE = "/api/v1/prophecy/sdk/oracle"
+A_DECISIONS = "/api/v1/prophecy/sdk/decisions"
+A_ORACLE_TOOLS = "/api/v1/prophecy/oracle/tools"
 MAX_QUEUE = 10000
 BATCH = 100
 INTERVAL = 2.0
@@ -50,9 +58,10 @@ log = logging.getLogger("linearjeph.prophecy")
 class ProphecyError(RuntimeError):
     """Raised by the secret-key calls (import, report, refresh, live, embed_url) when the request cannot be completed."""
 
-    def __init__(self, message, status=None):
+    def __init__(self, message, status=None, code=None):
         super().__init__(message)
         self.status = status
+        self.code = code  # API error code such as "invalid_input", when the response has one
 
 
 _cond = threading.Condition()
@@ -406,22 +415,48 @@ def send_manifest(manifest):
 
 
 # ------------------------------------------------------------------ secret-key API (server side only)
-def _api(method, path, body=None):
-    if not _st["secret_key"]:
+def _secret():
+    key = (_st["secret_key"] or "").strip()
+    if not key:
         raise ProphecyError("Prophecy secret_key missing: init(secret_key=...) or set LINEARJEPH_SECRET_KEY")
+    # A malformed header value would be quoted in full by http.client, so reject it here without printing it.
+    if any(not "!" <= c <= "~" for c in key):
+        raise ProphecyError("Prophecy secret_key contains spaces or control characters")
+    return key
+
+
+def _error_of(e):
+    """(message, code) from an error response: "detail"/"error" as a string, or {code, message}."""
+    try:
+        j = json.loads(e.read().decode("utf-8"))
+        d = j.get("detail") or j.get("error") or ""
+    except Exception:  # noqa: BLE001
+        return "", None
+    if isinstance(d, dict):
+        return str(d.get("message") or d.get("code") or d), d.get("code")
+    return str(d), None
+
+
+def _api(method, path, body=None, public=False, extra=None):
+    """public: a route that needs no key, so none is required or sent."""
+    headers = {"Content-Type": "application/json", "User-Agent": "linearjeph-python/" + SDK_VERSION}
+    headers.update(extra or {})
+    if not public:
+        headers["Authorization"] = "Bearer " + _secret()
     data = json.dumps(body, separators=(",", ":")).encode("utf-8") if body is not None else None
     last = None
     for i in range(_st["retries"] + 1):
         wait = None
-        req = urllib.request.Request(_st["endpoint"] + path, data=data, method=method, headers={
-            "Authorization": "Bearer " + _st["secret_key"], "Content-Type": "application/json", "User-Agent": "linearjeph-python/" + SDK_VERSION})
+        req = urllib.request.Request(_st["endpoint"] + path, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=max(_st["timeout"], 30.0)) as r:
                 txt = r.read().decode("utf-8") or "null"
                 return json.loads(txt)
         except urllib.error.HTTPError as e:
+            message, code = _error_of(e)
+            text = "Prophecy %s answered %s%s" % (path, e.code, ": " + message if message else "")
             if e.code in RETRY_STATUS:
-                last = ProphecyError("Prophecy %s answered %s" % (path, e.code), e.code)
+                last = ProphecyError(text, e.code, code)
                 if e.code == 429:
                     try:
                         ra = float(e.headers.get("Retry-After") or 0)
@@ -429,13 +464,7 @@ def _api(method, path, body=None):
                     except (TypeError, ValueError):
                         pass
             else:
-                detail = ""
-                try:
-                    j = json.loads(e.read().decode("utf-8"))
-                    detail = ": %s" % (j.get("detail") or j.get("error") or "")
-                except Exception:  # noqa: BLE001
-                    pass
-                raise ProphecyError("Prophecy %s answered %s%s" % (path, e.code, detail), e.code)
+                raise ProphecyError(text, e.code, code)
         except (urllib.error.URLError, OSError) as e:
             last = ProphecyError("Prophecy request failed: %s" % e)
         if i < _st["retries"]:
@@ -517,3 +546,82 @@ def embed_url(ttl=3600):
     """Signed URL to show the report in an iframe in your own admin panel. Returns the URL string."""
     r = _api("POST", A_EMBED, {"ttl": max(60, min(int(ttl or 3600), 86400))})
     return r.get("url") if isinstance(r, dict) else None
+
+
+# ------------------------------------------------------------------ Oracle tools (secret key, server side only)
+def oracle_tools() -> OracleCatalogue:
+    """The tool catalogue: groups, tools, their parameters and a working example each. Public route, no key needed."""
+    return _api("GET", A_ORACLE_TOOLS, public=True)
+
+
+def _idempotency(own):
+    """One Idempotency-Key per logical write, so that retries of it are not stored twice."""
+    if own is None:
+        return {"Idempotency-Key": uuid.uuid4().hex}
+    if not isinstance(own, str) or not 1 <= len(own) <= 200 or any(not "!" <= c <= "~" for c in own):
+        raise ProphecyError("Prophecy idempotency_key must be 1 to 200 printable characters without spaces")
+    return {"Idempotency-Key": own}
+
+
+def oracle(tool: str, input: Optional[OracleInput] = None, *, save: bool = False, idempotency_key: Optional[str] = None) -> OracleResult:
+    """Run one Oracle tool, e.g. oracle("decide.choice", {...}). Any key in the catalogue works, including ones added later.
+    date and aware datetime objects in input are converted; a naive datetime raises. The input is sent to the API and is
+    not logged or kept by this SDK. save=True stores the result in the project history; it is then sent with an
+    Idempotency-Key (yours, or a random one per call) that its retries reuse."""
+    _secret()
+    if not isinstance(tool, str) or not tool:
+        raise ProphecyError('Prophecy oracle needs a tool key such as "decide.choice"')
+    if input is not None and not isinstance(input, _oracle.Mapping):
+        raise ProphecyError("Prophecy oracle input must be a dict")
+    body = {"tool": tool, "input": _oracle.prepare(input or {}, ProphecyError)}
+    if not save:
+        return _api("POST", A_ORACLE, body)
+    body["save"] = True
+    return _api("POST", A_ORACLE, body, extra=_idempotency(idempotency_key))
+
+
+def ask(question: Optional[str] = None, traditions: Optional[List[str]] = None, *, topic: Optional[str] = None) -> OracleResult:
+    """Ask in everyday words: the answer names the tools that fit, or asks what you mean. Same as start.ask.
+    Give a question, or a topic (a key from start.topics). traditions: the only traditions it may suggest; without it,
+    business tools unless the question names one."""
+    fields = {"question": question, "topic": topic, "traditions": traditions}
+    return oracle("start.ask", {k: v for k, v in fields.items() if v})
+
+
+def decisions(status: Optional[str] = None) -> Dict[str, Any]:
+    """The decision log: {"decisions": [...], "max": 500}. status: open, due, reviewed or dropped."""
+    from urllib.parse import quote
+    return _api("GET", A_DECISIONS + ("?status=" + quote(status) if status else ""))
+
+
+def create_decision(title: str, metric: str, low: float, likely: float, high: float, *, idempotency_key: Optional[str] = None,
+                    **more: Any) -> Dict[str, Any]:
+    """Save a forecast to check later: {"decision", "result"}. more: baseline, review_on (date), probability (0-1),
+    kill_value, note. Repeating an idempotency_key with the same values returns only {"decision"} (no "result"); with
+    different values it raises with code "idempotency_conflict"."""
+    body = dict(more, title=title, metric=metric, low=low, likely=likely, high=high)
+    return _api("POST", A_DECISIONS, _oracle.prepare(body, ProphecyError, "decision"), extra=_idempotency(idempotency_key))
+
+
+def update_decision(decision_id: int, **changes: Any) -> Dict[str, Any]:
+    """changes: actual, status (open, dropped, reviewed), review_on (date), note. Returns {"decision"}."""
+    if not isinstance(decision_id, int) or isinstance(decision_id, bool) or decision_id < 1:
+        raise ProphecyError("Prophecy decision id must be a positive whole number")
+    return _api("PATCH", "%s/%d" % (A_DECISIONS, decision_id), _oracle.prepare(changes, ProphecyError, "changes"))
+
+
+start = _oracle.ToolGroup("start", oracle)
+quantum = _oracle.ToolGroup("quantum", oracle)
+physics = _oracle.ToolGroup("physics", oracle)
+patterns = _oracle.ToolGroup("patterns", oracle)
+learn = _oracle.ToolGroup("learn", oracle)
+craft = _oracle.ToolGroup("craft", oracle)
+faith = _oracle.ToolGroup("faith", oracle)
+sky = _oracle.ToolGroup("sky", oracle)
+almanac = _oracle.ToolGroup("almanac", oracle)
+cards = _oracle.ToolGroup("cards", oracle)
+mind = _oracle.ToolGroup("mind", oracle)
+seo = _oracle.ToolGroup("seo", oracle)
+decide = _oracle.ToolGroup("decide", oracle)
+industry = _oracle.ToolGroup("industry", oracle)
+machines = _oracle.ToolGroup("machines", oracle)

@@ -1,6 +1,6 @@
 [package]
 name = "linearjeph-lof"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 rust-version = "1.75"
 description = "LOF (Layers of Fintech) SDK: identifier tokens, integer-kobo money, NUBAN, PIN hashing, webhook verification, sealing, and a blocking API client."

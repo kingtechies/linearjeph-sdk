@@ -4,13 +4,39 @@ LOF (Layers of Fintech) SDK for Rust. Crate `linearjeph-lof`, library `linearjep
 
 > The `Client` and its `ljk_` API key are for **servers only**. Never ship the key in a browser, mobile app or desktop client.
 
+## Prophecy: ask in your own words (servers only)
+
+Type a question the way you would say it out loud. You do not need to know any business or technical words. The answer comes in everyday language: what it is, what it means, what to do next and how far to rely on it.
+
+```rust
+use linearjeph_lof::prophecy::Client;
+
+let p = Client::from_env()?; // LINEARJEPH_SECRET_KEY
+let res = p.ask("Should I raise my price?")?;
+if let Some(x) = res.plain {
+    println!("{} {} {}", x.means, x.next, x.trust);
+}
+```
+
+Part of the `client` feature. Also `report`, `refresh`, `live`, `oracle_tools` and `oracle(tool, &input, save)`. Errors are `LofError` and never contain your key or input; 429, 5xx and network errors are retried. Any tool: pass its key, from `prophecy::tool` or as a plain string, so a tool added later works without an upgrade. It needs a project secret key (`ljp_sk_...`), which must stay on your server. The module does not compile for Android, iOS or wasm; if you build those targets, turn the `client` feature off.
+
+Decision log (saved forecasts checked against what happened): `decisions(status)`, `create_decision(&fields, key)`, `update_decision(id, &changes)`; `ask(question, &traditions)`; `oracle_saved(tool, &input, key)` for your own key. Saved writes carry an `Idempotency-Key` (1 to 200 printable characters without spaces; a random one unless you pass your own) that retries reuse; the same key with different content is refused with 409 `idempotency_conflict`.
+
+`ask` also takes an optional list of traditions it may suggest from (none means business tools only). That choice can reveal religion, so do not store or log it. In place of a question, pass a topic key from `start.topics`: `ask_topic("runway")`.
+
+Compatibility promise: every result carries a `version`. Within result version 1.x, fields and tools are only added, never renamed or removed. This SDK ignores fields it does not know and keeps the whole answer in `raw`.
+
+Astrology, tarot and craft tools are traditions for reflection, not evidence. Before sending rows that point to people (learning, pattern and payment tools), replace names, emails and account numbers with a keyed hash and leave out anything you do not need.
+
+There is no Prophecy tracking, scanner, middleware or command line in this package.
+
 ## Install
 
 ```toml
 [dependencies]
-linearjeph-lof = "1.1.0"
+linearjeph-lof = "1.2.0"
 # tokens, money, nuban and crypto only (no HTTP client, no ureq):
-# linearjeph-lof = { version = "1.1.0", default-features = false }
+# linearjeph-lof = { version = "1.2.0", default-features = false }
 ```
 
 Dependencies are pinned to exact versions (`=`): `sha2 0.10.9`, `hmac 0.12.1`, `aes-gcm 0.10.3`, `scrypt 0.11.0`,
@@ -151,8 +177,7 @@ server evaluator never returns it.
   a different request is a `Conflict`, a concurrent duplicate is `InFlight`, failures are not cached.
 * `url::is_blocked_ip`, `guard::classify_user_agent` (AI crawlers and agents, automation tools).
 
-Not covered: the shared `docs/lof/vectors-v2*.json` files were absent when this was written, so `tests/vectors_v2.rs`
-only checks they parse when present. The SDK's own reference values were computed independently with Python.
+The SDK's own reference values were computed independently with Python.
 
 ## Test
 

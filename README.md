@@ -30,12 +30,12 @@ LOF-only and extra packages (registry where we have one, otherwise GitHub or a d
 | Java / Kotlin 17+ | `cc.linearjeph:linearjeph-lof` | download the jar from https://linearjeph.cc/sdk/ and add it to the classpath | [`java/`](java) |
 | .NET 8 | `LinearJeph.Lof` | download the `.nupkg` from https://linearjeph.cc/sdk/, `dotnet nuget add source <folder>` | [`dotnet/`](dotnet) |
 | Swift | `LinearJephLof` | SwiftPM `https://github.com/kingtechies/linearjeph-swift.git`, from `1.0.0` | [`swift/`](swift) |
-| Dart / Flutter | `linearjeph_lof` | `linearjeph_lof: { git: { url: https://github.com/kingtechies/linearjeph-sdk.git, path: dart, ref: dart/v1.0.0 } }` | [`dart/`](dart) |
+| Dart / Flutter | `linearjeph_lof` | `linearjeph_lof: { git: { url: https://github.com/kingtechies/linearjeph-sdk.git, path: dart, ref: dart/v1.1.0 } }` | [`dart/`](dart) |
 | MCP server | `@linearjeph/mcp-server` | `npx -y @linearjeph/mcp-server` | [`mcp-server/`](mcp-server) |
 
 Every package can also be downloaded from https://linearjeph.cc/sdk/ (checksums: https://linearjeph.cc/sdk/SHA256SUMS).
 All install routes per language: https://linearjeph.cc/docs/sdk/install. Each version is a GitHub Release on this repository
-(tags `<language>/vX.Y.Z`, for example `go/v1.6.0`, `swift/v1.0.0`, `mcp/v0.3.0`) with the built artifact attached.
+(tags `<language>/vX.Y.Z`, for example `go/v1.7.0`, `swift/v1.0.0`, `mcp/v0.3.0`) with the built artifact attached.
 
 ## Product SDKs and the `lj` command
 

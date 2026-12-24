@@ -5,6 +5,30 @@ Package `cc.linearjeph.lof`. Contract: `docs/lof/CONTRACT.md`.
 
 > `LofClient` and its `ljk_` API key are for **servers only**. Never put the key in an Android app or any client.
 
+## Prophecy: ask in your own words (servers only)
+
+Type a question the way you would say it out loud. You do not need to know any business or technical words. The answer comes in everyday language: what it is, what it means, what to do next and how far to rely on it.
+
+```java
+import cc.linearjeph.prophecy.*;
+
+ProphecyClient p = ProphecyClient.fromEnv(); // LINEARJEPH_SECRET_KEY
+OracleResult res = p.ask("Should I raise my price?");
+res.plain().ifPresent(x -> System.out.println(x.means() + " " + x.next() + " " + x.trust()));
+```
+
+Also `report(section)`, `refresh()`, `live()`, `oracleTools()` and `oracle(tool, input, save)`. Errors are `LofException` (status, code, message) and never contain your key or input; 429, 5xx and network errors are retried. Any tool: pass its key, from `ToolKeys` or as a plain string, so a tool added later works without an upgrade. It needs a project secret key (`ljp_sk_...`), which must stay on your server.
+
+Decision log (saved forecasts checked against what happened): `decisions(status)`, `createDecision(fields, key)`, `updateDecision(id, changes)`; `ask(question, traditions)`. Saved writes carry an `Idempotency-Key` (1 to 200 printable characters without spaces; a random one unless you pass your own) that retries reuse; the same key with different content is refused with 409 `idempotency_conflict`.
+
+`ask` also takes an optional list of traditions it may suggest from (none means business tools only). That choice can reveal religion, so do not store or log it. In place of a question, pass a topic key from `start.topics`: `askTopic("runway")`.
+
+Compatibility promise: every result carries a `version`. Within result version 1.x, fields and tools are only added, never renamed or removed. This SDK ignores fields it does not know and keeps the whole answer in `raw`.
+
+Astrology, tarot and craft tools are traditions for reflection, not evidence. Before sending rows that point to people (learning, pattern and payment tools), replace names, emails and account numbers with a keyed hash and leave out anything you do not need.
+
+There is no Prophecy tracking, scanner, middleware or command line in this package.
+
 ## Build and test (no Maven or Gradle needed)
 
 ```bash

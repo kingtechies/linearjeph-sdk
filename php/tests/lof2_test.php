@@ -141,10 +141,11 @@ $ec = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPEN
 openssl_pkey_export($ec, $ecPriv);
 $ecPub = openssl_pkey_get_details($ec)['key'];
 $ecd = openssl_pkey_get_details($ec)['ec'];
+$pad = static fn (string $v): string => str_pad($v, 32, "\0", STR_PAD_LEFT);   // OpenSSL drops leading zero bytes; a JWK (RFC 7518) keeps them
 $es = Jwt::sign(['exp' => $now + 60, 'sub' => 'ec'], $ecPriv, 'ES256');
 eq('es256 sign and verify (PEM)', Jwt::verify($es, $ecPub, ['algorithms' => ['ES256'], 'now' => $now])['sub'], 'ec');
 eq('es256 signature is 64 raw bytes', strlen((string) B64::dec(explode('.', $es)[2])), 64);
-eq('es256 verifies with a JWK', Jwt::verify($es, ['kty' => 'EC', 'crv' => 'P-256', 'x' => $b64($ecd['x']), 'y' => $b64($ecd['y'])], ['algorithms' => ['ES256'], 'now' => $now])['sub'], 'ec');
+eq('es256 verifies with a JWK', Jwt::verify($es, ['kty' => 'EC', 'crv' => 'P-256', 'x' => $b64($pad($ecd['x'])), 'y' => $b64($pad($ecd['y']))], ['algorithms' => ['ES256'], 'now' => $now])['sub'], 'ec');
 check('es256 token refused when only HS256 allowed', $thrown(static fn () => Jwt::verify($es, $ecPub, ['algorithms' => ['HS256'], 'now' => $now])) === JwtException::class);
 $rsa = openssl_pkey_new(['private_key_bits' => 2048]);
 openssl_pkey_export($rsa, $rsaPriv);

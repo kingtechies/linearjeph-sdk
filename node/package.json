@@ -1,6 +1,6 @@
 {
   "name": "@linearjeph/sdk",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Revenue forecasting and growth analytics (Prophecy), error tracking and monitoring, plus an API client and the lj command line for LINEARJEPH Fix, Shield, Ops, Models, Agents, Comply and Email. Zero dependencies.",
   "keywords": [
     "revenue-forecasting",
@@ -119,8 +119,8 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "linearjeph": "./bin/linearjeph.cjs",
-    "lj": "./bin/lj.cjs"
+    "linearjeph": "bin/linearjeph.cjs",
+    "lj": "bin/lj.cjs"
   },
   "files": [
     "index.cjs",

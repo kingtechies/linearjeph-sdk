@@ -2,6 +2,7 @@
 
 require "linearjeph/prophecy/version"
 require "linearjeph/prophecy/http"
+require "linearjeph/prophecy/oracle"
 require "linearjeph/prophecy/client"
 require "linearjeph/prophecy/scanner"
 require "linearjeph/prophecy/rack"
@@ -19,8 +20,12 @@ module Linearjeph
     class Error < StandardError
       attr_reader :status
 
-      def initialize(message = nil, status = 0, retry_after = 0)
+      # code is the server's error code, for example "invalid_input" (oracle calls).
+      attr_reader :code
+
+      def initialize(message = nil, status = 0, retry_after = 0, code = "")
         super(message)
+        @code = code
         @status = status
         @retry_after = retry_after
       end
@@ -58,6 +63,13 @@ module Linearjeph
 
       def scan(root = ".") = Scanner.new.scan(root)
 
+      def oracle(tool, input = {}, save: false, idempotency_key: nil) = need.oracle(tool, input, save: save, idempotency_key: idempotency_key)
+      def ask(question = nil, traditions = nil, topic: nil, save: false, idempotency_key: nil) = need.ask(question, traditions, topic: topic, save: save, idempotency_key: idempotency_key)
+      def decisions(status = nil) = need.decisions(status)
+      def create_decision(decision, idempotency_key: nil) = need.create_decision(decision, idempotency_key: idempotency_key)
+      def update_decision(id, changes) = need.update_decision(id, changes)
+      def oracle_tools = need.oracle_tools
+      ORACLE_TOOLS.each_key { |g| define_method(g) { need.public_send(g) } }
       def send_manifest(manifest) = need.send_manifest(manifest)
       def import_history(kind, rows, &progress) = need.import_history(kind, rows, &progress)
       def report(section = nil) = need.report(section)

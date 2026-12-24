@@ -1,5 +1,31 @@
 
 
+## Prophecy: ask in your own words
+
+Type a question the way you would say it out loud. You do not need to know any business or technical words. The answer comes in everyday language: what it is, what it means, what to do next and how far to rely on it.
+
+```php
+$p = new Linearjeph\Prophecy\Client(['secretKey' => getenv('LINEARJEPH_SECRET_KEY')]); // server side only
+$res = $p->ask('Should I raise my price?');
+echo $res->plain?->means, "\n", $res->plain?->next, "\n", $res->plain?->trust, "\n";
+```
+
+Any tool: `$p->oracle('decide.runway', $input, save: true)`; the list: `$p->oracleTools()`. Helpers are grouped as `start`, `quantum`, `physics`, `decide`, `patterns`, `learn`, `mind`, `seo`, `machines`, `industry`, `sky`, `almanac`, `cards`, `craft`, `faith`, in camelCase, for example `$p->decide()->choice($input)`. A `DateTimeInterface` is sent as date and time; use `new OracleDate($day)` for a day. Refusals throw `ProphecyException` (`status()`, `errorCode()`) and never contain your key or input.
+
+Command line (needs `LINEARJEPH_SECRET_KEY`). It prints the plain explanation; add `--json` for the full result:
+
+    echo '{"question":"Should I raise my price?"}' | prophecy oracle start.ask --input -
+    prophecy oracle tools
+    prophecy oracle decide.choice --input choice.json --json
+
+Decision log (saved forecasts checked against what happened): `$p->decisions($status)`, `$p->createDecision($fields, $idempotencyKey)`, `$p->updateDecision($id, $changes)`; `$p->ask($question, $traditions)`. Saved writes carry an `Idempotency-Key` (1 to 200 printable characters without spaces; a random one unless you pass your own) that retries reuse; the same key with different content is refused with 409 `idempotency_conflict`.
+
+`ask` also takes an optional list of traditions it may suggest from (none means business tools only). That choice can reveal religion, so do not store or log it. In place of a question, pass a topic key from `start.topics`: `ask(topic: 'runway')`.
+
+Compatibility promise: every result carries a `version`. Within result version 1.x, fields and tools are only added, never renamed or removed. This SDK ignores fields it does not know, and the whole answer stays available in `$res->raw`, so a new field or tool works without an upgrade.
+
+Astrology, tarot and craft tools are traditions for reflection, not evidence. Before sending rows that point to people (learning, pattern and payment tools), replace names, emails and account numbers with a hash (`Client::hashUid`) and leave out anything you do not need. A plain hash of a guessable value can be reversed, so add a secret of your own before hashing.
+
 ## Email Service
 
 Send transactional email from your own verified domains (paid product, API key scope `email`).

@@ -551,7 +551,7 @@ func TestHealthHandlerTokenAndCodes(t *testing.T) {
 }
 
 func TestVersionConstant(t *testing.T) {
-	if Version != "1.6.0" {
+	if Version != "1.7.0" {
 		t.Fatal(Version)
 	}
 }

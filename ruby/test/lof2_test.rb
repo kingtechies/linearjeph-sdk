@@ -269,7 +269,7 @@ class LofV2Test < Minitest::Test
     assert Lof::Csrf.verify("sess-1", SECRET, t)
     refute Lof::Csrf.verify("sess-2", SECRET, t)
     refute Lof::Csrf.verify("sess-1", "x" * 32, t)
-    refute Lof::Csrf.verify("sess-1", SECRET, "#{t[0..-3]}AA")
+    refute Lof::Csrf.verify("sess-1", SECRET, "#{t[0..-3]}#{t.end_with?("AA") ? "BA" : "AA"}") # always a changed token
     refute Lof::Csrf.verify_double_submit("sess-1", SECRET, t, Lof::Csrf.issue("sess-1", SECRET))
     assert Lof::Csrf.verify_double_submit("sess-1", SECRET, t, t)
     assert Lof::Csrf.safe_method?("get")

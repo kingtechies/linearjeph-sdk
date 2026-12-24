@@ -1,6 +1,6 @@
 "use strict";
 /**
- * LINEARJEPH Prophecy: growth-intelligence tracking, codebase scan, history import and report access.
+ * LINEARJEPH Prophecy: growth-intelligence tracking, codebase scan, history import, report access and Oracle tools.
  * Zero dependencies. Tracking calls never throw into the host app; secret-key calls refuse to run in a browser.
  */
 const crypto = require("node:crypto");
@@ -16,11 +16,14 @@ const A_REPORT = "/api/v1/prophecy/sdk/report";
 const A_REFRESH = "/api/v1/prophecy/sdk/refresh";
 const A_LIVE = "/api/v1/prophecy/sdk/live";
 const A_EMBED = "/api/v1/prophecy/sdk/embed";
+const A_ORACLE = "/api/v1/prophecy/sdk/oracle";
+const A_DECISIONS = "/api/v1/prophecy/sdk/decisions";
+const A_ORACLE_TOOLS = "/api/v1/prophecy/oracle/tools";
 const MAX_QUEUE = 10000, BATCH = 100, INTERVAL_MS = 2000, IMPORT_BATCH = 5000, IMPORT_BYTES = 4.5 * 1024 * 1024, MANIFEST_BYTES = 500 * 1024;
 const KINDS = new Set(["signup", "login", "active", "feature", "payment", "refund", "subscription", "churn", "pageview", "request", "error", "custom"]);
 
 const st = { ingestKey: null, secretKey: null, endpoint: DEFAULT_ENDPOINT, hash: true, queue: [], timer: null, draining: false, disabled: false,
-  exiting: false, dropped: 0, hooked: false, debug: false, retries: 4, backoff: 500, timeoutMs: 10000, batch: BATCH, warned: new Set() };
+  exiting: false, catalogue: null, dropped: 0, hooked: false, debug: false, retries: 4, backoff: 500, timeoutMs: 10000, batch: BATCH, warned: new Set() };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clip = (v, n) => (typeof v === "string" ? v : v == null ? "" : String(v)).slice(0, n);
@@ -48,7 +51,7 @@ function init(opts) {
     st.timeoutMs = o.timeoutMs || 10000;
     st.batch = Math.max(1, Math.min(o.batchSize || BATCH, 500));
     st.debug = !!o.debug;
-    st.queue.length = 0; st.dropped = 0; st.disabled = false; st.exiting = false; st.warned.clear();
+    st.queue.length = 0; st.catalogue = null; st.dropped = 0; st.disabled = false; st.exiting = false; st.warned.clear();
     if (st.timer) clearInterval(st.timer);
     st.timer = null;
     if (st.ingestKey) {
@@ -252,27 +255,40 @@ async function sendManifest(manifest) {
 function needSecret() {
   if (inBrowser()) throw new Error("Prophecy secret-key calls must never run in a browser: call them from your server.");
   if (!st.secretKey) throw new Error("Prophecy secretKey missing: init({ secretKey }) or set LINEARJEPH_SECRET_KEY.");
+  // A malformed header value would be quoted in full by fetch, so reject it here without printing it.
+  if (/[^\x21-\x7e]/.test(st.secretKey.trim())) throw new Error("Prophecy secretKey contains spaces or control characters.");
 }
-async function api(method, p, body) {
-  needSecret();
+/** "detail"/"error" from the API: a string, or {code, message}. */
+function errorOf(json) {
+  const d = json && (json.detail || json.error);
+  if (!d) return {};
+  if (typeof d === "string") return { message: d };
+  return { message: d.message || d.code || JSON.stringify(d), code: d.code };
+}
+/** `open` is for public routes: no key needed and none sent. */
+async function api(method, p, body, open, extra) {
+  if (!open) needSecret();
   const retries = st.retries;
   let last;
   for (let i = 0; i <= retries; i++) {
     let wait = null;
     try {
       const res = await fetch(url(p), { method, signal: AbortSignal.timeout(Math.max(st.timeoutMs, 30000)),
-        headers: { Authorization: "Bearer " + st.secretKey, "Content-Type": "application/json", "User-Agent": "linearjeph-node/" + SDK_VERSION },
+        headers: { ...(open ? {} : { Authorization: "Bearer " + st.secretKey.trim() }), "Content-Type": "application/json", "User-Agent": "linearjeph-node/" + SDK_VERSION, ...extra },
         body: body === undefined ? undefined : JSON.stringify(body) });
       const text = await res.text();
       let json = null; try { json = text ? JSON.parse(text) : null; } catch (_) { /* not json */ }
       if (res.ok) return json;
       if ([429, 500, 502, 503, 504].includes(res.status)) {
-        last = new Error("Prophecy " + p + " answered " + res.status);
+        const d = errorOf(json);
+        last = new Error("Prophecy " + p + " answered " + res.status + (d.message ? ": " + d.message : ""));
+        last.status = res.status; if (d.code) last.code = d.code;
         const ra = Number(res.headers.get("retry-after"));
         if (res.status === 429 && ra > 0) wait = Math.min(ra, 60) * 1000;
       } else {
-        const e = new Error("Prophecy " + p + " answered " + res.status + (json && (json.detail || json.error) ? ": " + (json.detail || json.error) : ""));
-        e.status = res.status; throw e;
+        const d = errorOf(json);
+        const e = new Error("Prophecy " + p + " answered " + res.status + (d.message ? ": " + d.message : ""));
+        e.status = res.status; if (d.code) e.code = d.code; throw e;
       }
     } catch (e) { if (e.status) throw e; last = e; }
     if (i < retries) await sleep(wait != null ? wait : st.backoff * 2 ** i * (0.5 + Math.random() / 2));
@@ -314,5 +330,107 @@ const live = () => api("GET", A_LIVE);
 /** Signed URL for an iframe in your own admin panel. Returns the URL string. */
 async function embedUrl(ttl = 3600) { const r = await api("POST", A_EMBED, { ttl: Math.max(60, Math.min(Number(ttl) || 3600, 86400)) }); return r && r.url; }
 
+// ------------------------------------------------------------------ Oracle (secret key, server side only)
+/** One Idempotency-Key per logical write, so that retries of it are not stored twice. */
+function idempotency(own) {
+  if (own === undefined || own === null) return { "Idempotency-Key": crypto.randomUUID() };
+  if (typeof own !== "string" || !/^[\x21-\x7e]{1,200}$/.test(own)) throw new Error("Prophecy idempotencyKey must be 1 to 200 printable characters without spaces.");
+  return { "Idempotency-Key": own };
+}
+/** The tool catalogue: groups, tools, their parameters and a working example each. Public route, no key needed. */
+const oracleTools = () => api("GET", A_ORACLE_TOOLS, undefined, true);
+
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+/** A JS Date for a "date" field: the UTC day when it is exactly UTC midnight (new Date("2027-01-31")), else the local day. */
+function dayOf(d) {
+  const utc = d.getUTCHours() + d.getUTCMinutes() + d.getUTCSeconds() + d.getUTCMilliseconds() === 0;
+  return utc ? d.toISOString().slice(0, 10) : pad(d.getFullYear(), 4) + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+const hasDate = (v, depth = 0) => v instanceof Date || (depth < 8 && !!v && typeof v === "object" && Object.values(v).some((x) => hasDate(x, depth + 1)));
+/** Replace Date objects with the text the tool expects, guided by its catalogue parameters; reject what JSON would corrupt. */
+function prepare(v, param, name, depth = 0) {
+  if (v instanceof Date) {
+    if (Number.isNaN(v.getTime())) throw new Error('Prophecy oracle input "' + name + '" is an invalid Date.');
+    return param && param.kind === "date" ? dayOf(v) : v.toISOString().replace("Z", "+00:00");
+  }
+  if (typeof v === "number" && !Number.isFinite(v)) throw new Error('Prophecy oracle input "' + name + '" is not a finite number.');
+  if (depth > 8) throw new Error("Prophecy oracle input is nested too deeply.");
+  if (Array.isArray(v)) return v.map((x) => prepare(x, param && param.fields ? { kind: "object", fields: param.fields } : null, name, depth + 1));
+  if (v && typeof v === "object") {
+    const fields = (param && param.fields) || [];
+    const out = {};
+    for (const [k, x] of Object.entries(v)) out[k] = prepare(x, fields.find((f) => f.name === k), k, depth + 1);
+    return out;
+  }
+  return v;
+}
+/**
+ * Run one Oracle tool, e.g. oracle("decide.choice", {...}). Any key in the catalogue works, including ones added later.
+ * The input is sent to the API and is not logged or kept by this SDK. save: true stores the result in the project history.
+ */
+async function oracle(tool, input = {}, options) {
+  needSecret();
+  if (typeof tool !== "string" || !tool) throw new Error('Prophecy oracle needs a tool key such as "decide.choice".');
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Prophecy oracle input must be an object.");
+  let spec = null;
+  if (hasDate(input)) {
+    // Only the catalogue says whether a field is a date or a date and time, so it is read once when a Date is passed.
+    if (!st.catalogue) st.catalogue = await oracleTools();
+    const found = ((st.catalogue && st.catalogue.tools) || []).find((t) => t.key === tool);
+    spec = found ? { kind: "object", fields: found.params } : null;
+  }
+  const body = { tool, input: prepare(input, spec, "input") };
+  if (!(options && options.save)) return api("POST", A_ORACLE, body);
+  body.save = true;
+  return api("POST", A_ORACLE, body, false, idempotency(options.idempotencyKey));
+}
+
+/** A question in everyday words: the answer names the tools that fit, or asks what you mean. Same as start.ask.
+ *  Give a question, or a topic (a key from start.topics).
+ *  traditions: the only traditions it may suggest; without it, business tools unless the question names one. */
+const ask = (question, traditions, topic) =>
+  oracle("start.ask", { ...(question ? { question } : {}), ...(topic ? { topic } : {}), ...(traditions ? { traditions } : {}) });
+
+/** The decision log: saved forecasts that are checked against what happened. status: open, due, reviewed or dropped. */
+const decisions = (status) => api("GET", A_DECISIONS + (status ? "?status=" + encodeURIComponent(status) : ""));
+/** {title, metric, low, likely, high, baseline?, review_on?, probability?, kill_value?, note?} -> {decision, result}. */
+async function createDecision(decision, options) {
+  needSecret();
+  if (!decision || typeof decision !== "object" || Array.isArray(decision)) throw new Error("Prophecy decision must be an object.");
+  const body = prepare(decision, { kind: "object", fields: [{ name: "review_on", kind: "date" }] }, "decision");
+  return api("POST", A_DECISIONS, body, false, idempotency(options && options.idempotencyKey));
+}
+/** {actual?, status?: open|dropped|reviewed, review_on?, note?} -> {decision}. */
+async function updateDecision(id, changes) {
+  needSecret();
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error("Prophecy decision id must be a positive whole number.");
+  if (!changes || typeof changes !== "object" || Array.isArray(changes)) throw new Error("Prophecy decision changes must be an object.");
+  return api("PATCH", A_DECISIONS + "/" + id, prepare(changes, { kind: "object", fields: [{ name: "review_on", kind: "date" }] }, "changes"));
+}
+
+/** Named helpers, one per tool: prophecy.decide.choice(input, options) is oracle("decide.choice", input, options). */
+const TOOL_GROUPS = {
+  start: ["ask", "topics", "explain_report", "glossary", "vision", "brief", "connect", "seer"],
+  quantum: ["futures", "choose", "search", "cycles", "circuit", "links", "similar_days", "mind", "learn", "entangle"],
+  physics: ["momentum", "waves", "cooling", "aftershocks", "tipping", "futures", "spread", "gravity", "flow", "equilibrium", "entropy", "magnet"],
+  patterns: ["find", "relations", "sequences", "baskets", "anomaly", "sky_test", "my_report"],
+  learn: ["segments", "predict", "drivers", "next_best", "payments_watch"],
+  craft: ["geomancy", "ifa", "dream", "wheel", "elements", "spellbook", "colours_herbs_stones", "traditions", "practice", "compare", "love", "space"],
+  faith: ["scripture", "discern", "calendar", "stewardship", "prayer_and_reflection", "ethics_check"],
+  sky: ["business_chart", "forecast", "timing", "partners", "vedic", "chinese", "tonight", "events", "patterns", "lots", "returns", "progressions", "profections", "fixed_stars", "horary", "electional", "relationship", "vedic_deep", "bazi", "nine_star_ki", "relocation"],
+  almanac: ["today", "planetary_hours", "moon_plan", "ritual"],
+  cards: ["tarot", "iching", "runes", "numerology", "name_compare", "intuition"],
+  mind: ["message", "customer", "pricing", "churn", "journey", "founder_bias", "negotiation", "interests"],
+  seo: ["page", "keywords", "topical_map", "ai_answers", "brief", "decay", "opportunity", "schema"],
+  decide: ["choice", "simulate", "premortem", "price_change", "runway", "experiment", "priorities", "council", "forecast", "commit", "review"],
+  machines: ["fleet", "failure", "maintenance", "sensor", "oee", "yield", "robotics", "unit_cost", "supply", "warranty", "rollout"],
+  industry: ["playbook", "life_stage", "risks", "metrics", "unit_economics"],
+};
+const camel = (s) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+const helpers = {};
+for (const [group, names] of Object.entries(TOOL_GROUPS)) {
+  helpers[group] = Object.freeze(Object.fromEntries(names.map((n) => [camel(n), (input, options) => oracle(group + "." + n, input, options)])));
+}
+
 module.exports = { SDK_VERSION, init, track, feature, signup, payment, subscription, churn, identify, middleware, nextMiddleware, scan, sendManifest,
-  importHistory, report, refresh, live, embedUrl, flush, close, normalizePath, _state: st };
+  importHistory, report, refresh, live, embedUrl, oracle, oracleTools, ask, decisions, createDecision, updateDecision, ...helpers, flush, close, normalizePath, _state: st };

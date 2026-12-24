@@ -3,7 +3,7 @@
     "description": "LINEARJEPH for PHP and Laravel: Prophecy revenue forecasting and growth analytics (MRR/ARR projection, churn, feature impact, codebase scan, history import) plus the product API client for Fix, Shield, Ops, Models, Agents, Comply, Email, Cards and LOF (Layers of Fintech: client, token/session/WAF/SSRF helpers, policy bundle and request guards). Zero dependencies.",
     "type": "library",
     "license": "MIT",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "keywords": [
         "revenue-forecasting",
         "mrr",

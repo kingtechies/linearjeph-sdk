@@ -15,7 +15,7 @@ namespace LinearJeph.Lof;
 public sealed class LofClient : IDisposable
 {
     public const string DefaultBaseUrl = "https://linearjeph.cc";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     private readonly string _apiKey;
     private readonly string _baseUrl;

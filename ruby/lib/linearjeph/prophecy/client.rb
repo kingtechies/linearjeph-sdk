@@ -13,6 +13,8 @@ module Linearjeph
     # flush_interval seconds or batch_size events, and at_exit flushes. Tracking never raises. Secret-key calls
     # (report, refresh, live, embed_url, import_history, send_manifest) raise Linearjeph::Prophecy::Error.
     class Client
+      include Oracle
+
       attr_reader :dropped
 
       def initialize(ingest_key: nil, secret_key: nil, endpoint: DEFAULT_ENDPOINT, hash_user_ids: true,
@@ -229,12 +231,13 @@ module Linearjeph
       end
 
       # Retries network errors, 429 and 5xx with exponential backoff; raises Error otherwise.
-      def request(method, path, body, secret)
+      def request(method, path, body, secret, oracle: false, key: nil)
         json = body.nil? ? nil : JSON.generate(body)
         headers = { "User-Agent" => "linearjeph-prophecy-ruby/#{VERSION}", "Accept" => "application/json" }
+        headers["Idempotency-Key"] = key if key
         if secret
           headers["Authorization"] = "Bearer #{@secret_key}"
-        else
+        elsif path != Oracle::TOOLS_PATH # the tool catalogue is public: no key is sent
           headers["X-LJ-Key"] = @ingest_key
         end
         last = nil
@@ -251,10 +254,11 @@ module Linearjeph
             next
           end
           if status == 429 || status >= 500
-            last = Error.new("HTTP #{status} #{resp[0, 200]}", status, rh["retry-after"].to_i)
+            after = rh["retry-after"].to_i
+            last = oracle ? oracle_error(status, resp, after) : Error.new("HTTP #{status} #{resp[0, 200]}", status, after)
             next
           end
-          raise Error.new("HTTP #{status} #{resp[0, 200]}", status) if status >= 400
+          raise(oracle ? oracle_error(status, resp, 0) : Error.new("HTTP #{status} #{resp[0, 200]}", status)) if status >= 400
 
           return [status, resp]
         end

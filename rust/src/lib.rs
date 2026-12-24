@@ -11,7 +11,7 @@
 //!
 //! Feature `json` (on with the default `client`): [`jwt`], [`audit`], [`bundle`], [`guard`], [`kobo`],
 //! [`idempotency`]. Feature `client` (default): blocking API client, server side only. Optional features:
-//! `jwt-rs256`, `jwt-es256`, `jwt-eddsa`, `tower`, `tracing-redact`.
+//! `jwt-rs256`, `jwt-es256`, `jwt-eddsa`, `tower`, `tracing-redact`. Feature `client` also has [`prophecy`].
 
 pub mod crypto;
 pub mod csrf;
@@ -49,6 +49,8 @@ pub mod tower;
 
 #[cfg(feature = "client")]
 pub mod client;
+#[cfg(feature = "client")]
+pub mod prophecy;
 
 pub use error::{LofError, Result};
 pub use lof::{mask, normalize, tokenize};

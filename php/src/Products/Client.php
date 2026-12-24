@@ -13,7 +13,7 @@ namespace LinearJeph\Products;
  */
 final class Client
 {
-    public const VERSION = '1.6.0';
+    public const VERSION = '1.7.0';
     public const DEFAULT_BASE_URL = 'https://linearjeph.cc';
 
     public readonly Fix $fix;

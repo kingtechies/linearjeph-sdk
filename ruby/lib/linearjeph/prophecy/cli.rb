@@ -6,14 +6,18 @@ module Linearjeph
   module Prophecy
     # prophecy scan [dir] [--send]
     # prophecy import <events|customers> <file.csv|file.json>
+    # prophecy oracle tools [--json]
+    # prophecy oracle <tool> [--input file.json|-] [--save] [--json]
     # Keys: LINEARJEPH_INGEST_KEY, LINEARJEPH_SECRET_KEY, LINEARJEPH_ENDPOINT.
     module Cli
       TOP = %w[ts uid name kind feature amount currency id signup_at plan mrr country channel].freeze
 
       module_function
 
-      def run(args, out = $stdout, err = $stderr)
+      def run(args, out = $stdout, err = $stderr, input = $stdin)
         case args.first
+        when "oracle"
+          oracle(args[1..], out, err, input)
         when "scan"
           rest = args[1..]
           send = rest.delete("--send")
@@ -51,8 +55,57 @@ module Linearjeph
       end
 
       def usage(err)
-        err.puts "usage: prophecy scan [dir] [--send]\n       prophecy import <events|customers> <file.csv|file.json>"
+        err.puts "usage: prophecy scan [dir] [--send]\n       prophecy import <events|customers> <file.csv|file.json>\n       prophecy oracle tools|<tool> [--input file.json|-] [--save] [--json]"
         2
+      end
+
+      def oracle(args, out, err, stdin)
+        rest = args.dup
+        json = rest.delete("--json")
+        save = !rest.delete("--save").nil?
+        at = rest.index("--input")
+        file = at && rest.slice!(at, 2)[1]
+        tool = rest.shift
+        return usage(err) if tool.nil? || tool.start_with?("-") || !rest.empty? || (at && file.nil?)
+
+        if tool == "tools"
+          cat = client.oracle_tools
+          if json
+            out.puts JSON.pretty_generate(cat)
+          else
+            Array(cat["tools"]).each { |t| out.puts format("%-24s %-10s %s", t["key"], t["basis"], t["title"]) }
+          end
+          return 0
+        end
+        body = {}
+        if file
+          text = file == "-" ? stdin.read : File.read(file)
+          body = begin
+            JSON.parse(text)
+          rescue JSON::ParserError # its message quotes the input
+            nil
+          end
+          unless body.is_a?(Hash)
+            err.puts "input is not a JSON object"
+            return 1
+          end
+        end
+        res = client.oracle(tool, body, save: save)
+        json || res.plain.nil? ? out.puts(JSON.pretty_generate(res.raw)) : print_plain(res, out)
+        0
+      rescue StandardError => e
+        err.puts "oracle failed: #{e.message}"
+        1
+      end
+
+      def print_plain(res, out)
+        p = res.plain
+        out.puts "#{res.title}\n\nWhat this is: #{p.what}\nWhat it means: #{p.means}\nWhat to do next: #{p.next}\n" \
+                 "How far to rely on it: #{p.trust}"
+        return if p.words.empty?
+
+        out.puts "\nWords used:"
+        p.words.each { |w| out.puts "  #{w['term']}: #{w['meaning']}" }
       end
 
       def client

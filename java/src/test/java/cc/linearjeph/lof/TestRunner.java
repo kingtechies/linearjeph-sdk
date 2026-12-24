@@ -72,6 +72,7 @@ public final class TestRunner {
         cryptoTests(map(v.get("webhook")));
         clientTests();
         V2Tests.run();
+        ProphecyTests.run();
 
         System.out.println("passed: " + passed + ", failed: " + failures.size());
         for (String f : failures) System.out.println("FAIL " + f);

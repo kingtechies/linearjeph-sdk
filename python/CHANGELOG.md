@@ -1,6 +1,17 @@
 # Changelog
 
-## 1.6.0 (unreleased)
+## 1.7.0
+
+Prophecy Oracle. Call `lj.prophecy.oracle(tool, {...})` from a server. The catalogue holds 134 tools for forecasting, decisions, patterns in your own data, customer psychology, search, industry playbooks, machines and robots, and the traditions a business chooses to use.
+
+- `ask` takes a plain question and answers in everyday words; `start`, `quantum`, `physics`, `decide`, `patterns`, `learn`, `mind`, `seo`, `industry`, `machines`, `sky`, `cards`, `faith` and `craft` call one tool each.
+- Any tool key in the live catalogue works, including keys added after this release.
+- Results can be saved and read later. An idempotency key makes a retried save count once.
+- `start.seer`: today's page from the Seer, which learns from the project's own sales every night: expected sales with a range, warnings, what to do this week, and how often it was right.
+- A decision log: record a decision and what you expect, then its result, and see how good your forecasts are.
+- Clear errors name the field to correct. Requests over the limit wait for the time the server asks for.
+
+## 1.6.0
 
 LOF v2. Still no required dependencies (`cryptography` stays optional, only for RS256, ES256, EdDSA and AES sealing).
 
@@ -11,7 +22,7 @@ LOF v2. Still no required dependencies (`cryptography` stays optional, only for 
 - Vector alignment (docs/lof/vectors-v2*.json): `lof.firewall.evaluate` is a port of the server evaluator (server rule and reason codes, `allow` list, `{"routes": [...]}` ban scope, lockdown, vpatch, money, report mode, ja3/ja4); `/api/**` now matches `/api`, paths are case-insensitive and decoded; CSRF tokens are `<nonce>.<mac>` (`lofcsrf1`), request signing uses `lofreq1`, sessions carry `iat`; `JwtError.wire_code`. The `tarpit` bot policy remains a local extension.
 - Extras: `lof.idempotency` (Idempotency-Key middleware for money routes), `lof.logfilter` (PII redaction for `logging`), `lof.validators` (refuse float money in Django, SQLAlchemy and plain code), `lof.tasks.guarded_payout` (assess before a payout job runs; Celery or any callable), `lof.receiver` (webhook verification with secret rotation and duplicate-delivery protection).
 
-## 1.5.0 (unreleased)
+## 1.5.0
 
 Adds LOF (Layers of Fintech): `from linearjeph import lof` with `tokenize`/`normalize`/`mask` (`lofh1_` identifier tokens), `lof.money` (integer kobo: `parse` rejects floats with TypeError, `format`, `allocate`, `fee_bps`, checked `add`/`sub`), `lof.nuban`, and `lof.crypto` (`hash_pin`/`verify_pin` with argon2id when `argon2-cffi` is installed, else scrypt; `verify_webhook`; AES-256-GCM `seal`/`open` which need the optional `cryptography` package and raise an ImportError hint without it; base64 is standard with padding). The product client gains `lj.lof` (`assess`, `outcome`, `check`, `report`, `posture`, `ledger_snapshot`, `sweep`, `policy_get`/`policy_put`, `overview`) with an `Idempotency-Key` on every write and retries on 429 and 5xx. New CLI: `lj lof scan [dir] [--send] [--json]` (local scanner that builds `lof.manifest/1` and never sends source code), `lj lof kobo-plan [dir] --dialect postgres|mysql`, `lj lof overview`, `lj lof posture`; also `python -m linearjeph.lof`. No new required dependencies.
 
@@ -31,7 +42,7 @@ Adds Prophecy, the paid growth-intelligence module: `linearjeph.prophecy` (`init
 
 ## 1.1.0
 
-Adds metrics, structured logs, tracing, cron check-ins, release and deploy markers and health checks. `monitor` now sends start, ok and fail check-ins with the run duration. Full notes: docs/sdk/CHANGELOG.md.
+Adds metrics, structured logs, tracing, cron check-ins, release and deploy markers and health checks. `monitor` now sends start, ok and fail check-ins with the run duration. Full notes: docs/sdk/CHANGELOG.md. New groups `quantum` (quantum algorithms, simulated on our servers) and `physics` (physics of business), the `start.topics` list, and `ask` now also takes a `topic` in place of a question.
 
 ## 1.0.0
 
